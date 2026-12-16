@@ -9,5 +9,5 @@ LINE_CHANNEL_ID = "2012412693"
 [[d1_databases]]
 binding = "DB"
 database_name = "line-read-together-db"
-database_id = "請填：wrangler d1 create line-read-together-db 產生的 id"
+database_id = "57f0a801-6ce8-4d26-9dc2-a29894ab3ec1"
 migrations_dir = "migrations"
