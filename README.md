@@ -27,6 +27,7 @@
 - `src/api.js`：後端（Cloudflare Pages Function `/api`）；`src/app.js`：前端；`src/demo.js`：預覽資料；`src/style.css`
 - `build.sh` 產生 `index.html` 和 `functions/api.js`（不要直接改這兩個）
 - `migrations/`：D1 資料表；`wrangler.toml`：Pages 專案與 D1 綁定（`DB`）
+- `img/og-image.png`：連結預覽縮圖 1200×630（`python3 scripts/og-image.py` 產生）
 - `manifest.webmanifest`、`sw.js`、`icons/`、`functions/app-manifest.js`（單一計畫加到主畫面）
 
 ## 資料表（D1）
