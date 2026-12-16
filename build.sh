@@ -1,5 +1,5 @@
 #!/bin/sh
-# 把 src/ 組成單一的 index.html 和 Apps Script 的 Code.gs
+# 把 src/ 組成單一的 index.html 和 Cloudflare Pages Function 後端 functions/api.js
 cd "$(dirname "$0")"
 VER=$(sed -n 1p VERSION 2>/dev/null); VDATE=$(sed -n 2p VERSION 2>/dev/null)
 ESB=$(command -v esbuild || ls /opt/npm-tools/node_modules/.bin/esbuild 2>/dev/null || ls node_modules/.bin/esbuild 2>/dev/null)
@@ -23,8 +23,7 @@ cat <<'H'
 <meta property="og:description" content="在 LINE 裡一起讀經、讀書報，每天打卡互相激勵">
 <script>/* 把單一計畫加到手機主畫面：換成這個計畫自己的名字和起始頁（Cloudflare Pages 版才有 app-manifest） */(function(){var q=new URLSearchParams(location.search),p=q.get('p');if(!q.has('install')||!p||!/pages\.dev$/.test(location.hostname))return;var n=(q.get('n')||'共同追求').slice(0,40);document.querySelector('link[rel=manifest]').href='app-manifest?p='+encodeURIComponent(p)+'&n='+encodeURIComponent(n);document.querySelector('meta[name=apple-mobile-web-app-title]').content=n.slice(0,12);document.title=n})()</script>
 <title>聖經書報共同追求打卡平台</title>
-<link rel="preconnect" href="https://script.google.com" crossorigin>
-<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://api.line.me">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
 H
@@ -46,6 +45,6 @@ H
 } > index.html
 # 版本號同步到前端的 CHANGELOG 由人工維護；這裡只檢查一致
 grep -q "\['${VER#v}'" src/app.js || echo "⚠️ src/app.js 的 CHANGELOG 最上面不是 ${VER}，請補一筆更新紀錄"
-# Apps Script：後端＋共用的日程程式
-{ cat src/gas.js; echo; echo '/* ================= 以下由 src/shared.js 自動帶入 ================= */'; cat src/shared.js; } > Code.gs
-echo "built index.html ($(wc -c < index.html) bytes), Code.gs ($(wc -l < Code.gs) lines) $VER"
+# 後端：共用的日程程式＋API（Cloudflare Pages Function，路徑 /api）
+{ echo '/* 由 build.sh 產生：請改 src/shared.js、src/api.js */'; cat src/shared.js; echo; cat src/api.js; } > functions/api.js
+echo "built index.html ($(wc -c < index.html) bytes), functions/api.js ($(wc -l < functions/api.js) lines) $VER"

@@ -1,11 +1,12 @@
-/* ======== 只需要改這兩行（LIFF 建好、Apps Script 部署好之後填入） ======== */
+/* ======== LIFF 建好之後填入 LIFF ID（後端是同一個網站的 /api，Cloudflare Pages Functions＋D1） ======== */
 var LIFF_ID = '請填LIFF_ID';
-var GAS_URL = '請填Apps Script網址';
-/* ======================================================================= */
+var API_URL = '/api';
+/* ======================================================================================== */
 
 var APP_NAME = '聖經書報共同追求打卡平台';
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面 */
 var CHANGELOG = [
+  ['1.1.0', '2026/12/16', '放上 Cloudflare：後端改用 Cloudflare Pages Functions＋D1 資料庫（更快、不用 Apps Script）'],
   ['1.0.1', '2026/12/16', '平台改名為「聖經書報共同追求打卡平台」'],
   ['1.0.0', '2026/12/16', '第一版：建立共同追求／讀書報計畫（範圍、遍數、期間、休息日）、邀請圖卡、每日打卡與補讀、群組進度卡、本週進度表、日程、成員；可從 full-time-growing 邀請與打卡'],
 ];
@@ -77,7 +78,7 @@ var SESSION_KEY = 'rt.session';
 function getSession() { try { var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return s && s.token && s.expires > Date.now() + 60000 ? s : null; } catch (e) { return null; } }
 function setSession(s) { try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) { } }
 function post(body) {
-  return fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
     .then(function (r) { return r.json(); });
 }
 function login(ho) {

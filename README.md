@@ -2,7 +2,7 @@
 
 在 LINE 裡一起讀經、讀書報：建立計畫（聖經範圍／書報篇目／自訂每天內容、讀幾遍、期間或每天固定量、休息日），發邀請圖卡到群組，大家每天按「我讀完了」，進度卡發回群組互相激勵。和 full-time-growing 共用同一張 LINE 通行證，在那裡也能看進度、直接打卡、邀請。
 
-沿用「LINE簡易活動登記建立平台」的做法：LINE LIFF＋Google Apps Script＋Google 試算表＋GitHub Pages（另可放 Cloudflare Pages）。免費、不用官方帳號。
+沿用其他 LINE 平台的做法（LINE LIFF、個人帳號發圖卡、不用官方帳號），放在 Cloudflare Pages：前端 `index.html`，後端是同一個網站的 `/api`（Pages Functions＋D1 資料庫）。網址 https://line-read-together.pages.dev/
 
 - 預覽（範例資料）：`?demo`（首頁）、`?demo=plan`（今天還沒讀）、`?demo=done`（讀完了）、`?demo=join`、`?demo=roster`（點名單加入）、`?demo=week`、`?demo=sched`、`?demo=members`、`?demo=new`（建立）、`?demo=edit`、`?demo=mydata`、`?demo=linked`；加 `&notour` 跳過教學
 
@@ -24,23 +24,30 @@
 ## 檔案
 
 - `src/shared.js`：書卷、日程分段、進度統計（前後端共用）
-- `src/gas.js`：Apps Script 後端；`src/app.js`：前端；`src/demo.js`：預覽資料；`src/style.css`
-- `build.sh` 產生 `index.html` 和 `Code.gs`（不要直接改這兩個）
-- `manifest.webmanifest`、`sw.js`、`icons/`、`functions/app-manifest.js`（Cloudflare 版單一計畫加到主畫面）
+- `src/api.js`：後端（Cloudflare Pages Function `/api`）；`src/app.js`：前端；`src/demo.js`：預覽資料；`src/style.css`
+- `build.sh` 產生 `index.html` 和 `functions/api.js`（不要直接改這兩個）
+- `migrations/`：D1 資料表；`wrangler.toml`：Pages 專案與 D1 綁定（`DB`）
+- `manifest.webmanifest`、`sw.js`、`icons/`、`functions/app-manifest.js`（單一計畫加到主畫面）
 
-## 試算表工作表
+## 資料表（D1）
 
-`使用者`、`計畫`（設定存 JSON）、`成員`、`打卡`（補讀欄 TRUE＝不是當天打的）、`管理員`、隱藏的 `登入`（60 天通行證＋full-time-growing 交接碼）
+`people`、`plans`（設定存 JSON）、`members`、`checks`（late＝補讀）、`sessions`（60 天通行證）、`handoffs`（full-time-growing 交接碼，15 分鐘）、`admins`
 
-## 第一次設定
+## 環境變數
 
-1. **LINE**：在 LINE Developers 的 LINE Login channel「活動報名」（2012412693，和 full-time-growing 同一個，LINE userId 才一樣）新增 LIFF：Size Full、Endpoint `https://isaiahovercomer.github.io/line-read-together/`、scopes 勾 openid、profile、chat_message.write、開啟 Share target picker
-2. **Google**：新建試算表「共同追求打卡」→ 擴充功能 → Apps Script，貼上 `Code.gs` → 執行 `setup()` → 部署為網頁應用程式（執行身分：我；存取權：所有人）
-3. 把 LIFF ID 和 Apps Script 網址填到 `src/app.js` 最上面兩行、`src/gas.js` 的 `LIFF_URL`，執行 `sh build.sh`，推上 GitHub（再把 Code.gs 更新到 Apps Script）
-4. full-time-growing：`src/services/readTogetherService.ts` 的 `RT_LIFF_ID`、`RT_GAS_URL` 填同樣兩個值（或設環境變數 `VITE_READ_TOGETHER_LIFF_ID`、`VITE_READ_TOGETHER_GAS_URL`）
-5. 從 LINE 打開平台登入一次，再到 Apps Script 執行 `addFirstAdmin()`，把自己設為平台管理員
+- `LINE_CHANNEL_ID`：預設 2012412693（LINE Login channel「活動報名」，和 full-time-growing 同一個，LINE userId 才一樣）
+- `ADMIN_LINE_USER_IDS`：平台管理員 LINE userId（逗號分隔），也可以加在 D1 的 `admins` 表
+- `ALLOWED_ORIGINS`：額外允許跨站呼叫 `/api` 的網址（full-time-growing.pages.dev 已內建）
+
+## 第一次部署
+
+1. `wrangler d1 create line-read-together-db`，把 id 填進 `wrangler.toml`；`wrangler d1 migrations apply line-read-together-db --remote`
+2. `wrangler pages project create line-read-together --production-branch main`；`wrangler pages deploy .`
+3. LINE：channel 2012412693 新增 LIFF（Full、Endpoint `https://line-read-together.pages.dev/`、scopes openid／profile／chat_message.write；Share target picker 在這個 channel 已開）。可以用 LIFF API：先用 channel ID＋secret 取得 channel access token，再 `POST https://api.line.me/liff/v1/apps`
+4. LIFF ID 填到 `src/app.js` 最上面，`sh build.sh` 後再部署一次
+5. full-time-growing：`src/services/readTogetherService.ts` 的 `RT_LIFF_ID` 填同一個 LIFF ID（API 網址已是 https://line-read-together.pages.dev/api）
 
 ## 更新
 
-- 改 `src/` → `src/app.js` 的 `CHANGELOG` 最上面加一筆 → `sh scripts/bump-version.sh`（或 `patch`）→ push
-- 後端：Apps Script 換成新的 `Code.gs` → 有新工作表或欄位時執行 `setup()` → 部署 → 管理部署作業 → 鉛筆 → 建立新版本
+- 改 `src/` → `src/app.js` 的 `CHANGELOG` 最上面加一筆 → `sh scripts/bump-version.sh`（或 `patch`）→ push → `wrangler pages deploy .`
+- 新資料表或欄位：在 `migrations/` 加一個新的 sql 檔，`wrangler d1 migrations apply line-read-together-db --remote`
