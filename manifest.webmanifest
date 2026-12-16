@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "一同讀經打卡平台",
-  "short_name": "一同讀經",
+  "name": "聖經書報共同追求打卡平台",
+  "short_name": "共同追求",
   "description": "在 LINE 裡一起讀經、讀書報，每天打卡互相激勵",
   "lang": "zh-Hant",
   "start_url": "./?pwa=1",

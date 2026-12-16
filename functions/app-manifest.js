@@ -3,9 +3,9 @@
 export function onRequestGet({ request }) {
   const u = new URL(request.url);
   const p = (u.searchParams.get('p') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
-  const n = (u.searchParams.get('n') || '一同讀經').replace(/[\u0000-\u001f]/g, '').slice(0, 40) || '一同讀經';
+  const n = (u.searchParams.get('n') || '共同追求').replace(/[\u0000-\u001f]/g, '').slice(0, 40) || '共同追求';
   const m = {
-    id: p ? `./?p=${p}` : './', name: n, short_name: n.slice(0, 12), description: `${n}：一同讀經、每日打卡`, lang: 'zh-Hant',
+    id: p ? `./?p=${p}` : './', name: n, short_name: n.slice(0, 12), description: `${n}：共同追求、每日打卡`, lang: 'zh-Hant',
     start_url: p ? `./?p=${p}&pwa=1` : './?pwa=1', scope: './', display: 'standalone', background_color: '#FAF6EE', theme_color: '#B5563C',
     icons: [
       { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

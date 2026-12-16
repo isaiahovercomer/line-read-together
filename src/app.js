@@ -3,15 +3,16 @@ var LIFF_ID = '請填LIFF_ID';
 var GAS_URL = '請填Apps Script網址';
 /* ======================================================================= */
 
-var APP_NAME = '一同讀經打卡平台';
+var APP_NAME = '聖經書報共同追求打卡平台';
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面 */
 var CHANGELOG = [
-  ['1.0.0', '2026/12/16', '第一版：建立一同讀經／讀書報計畫（範圍、遍數、期間、休息日）、邀請圖卡、每日打卡與補讀、群組進度卡、本週進度表、日程、成員；可從 full-time-growing 邀請與打卡'],
+  ['1.0.1', '2026/12/16', '平台改名為「聖經書報共同追求打卡平台」'],
+  ['1.0.0', '2026/12/16', '第一版：建立共同追求／讀書報計畫（範圍、遍數、期間、休息日）、邀請圖卡、每日打卡與補讀、群組進度卡、本週進度表、日程、成員；可從 full-time-growing 邀請與打卡'],
 ];
 var APP_VERSION = CHANGELOG[0][0];
 var TOUR_VERSION = 1;
 var TOUR_STEPS = [
-  { since: 1, ill: '📖', t: '建立一個一同讀經計畫', d: '選聖經範圍（或書報篇目、自訂每天內容）、要讀幾遍、從哪天到哪天，平台自動排好每天的進度。' },
+  { since: 1, ill: '📖', t: '建立一個共同追求計畫', d: '選聖經範圍（或書報篇目、自訂每天內容）、要讀幾遍、從哪天到哪天，平台自動排好每天的進度。' },
   { since: 1, ill: '💌', t: '發邀請圖卡到群組', d: '按「邀請大家一起讀」，選 LINE 群組或朋友；大家點圖卡上的「一起讀」就加入了。' },
   { since: 1, ill: '✅', t: '每天讀完按一下', d: '讀完按「我讀完了」。在群組裡打開的話，最新進度卡會發回群組，大家互相激勵。漏掉的日子可以補讀。' },
   { since: 1, ill: '🔥', t: '一起看進度', d: '看今天誰讀完了、這週的打卡表、全員連續到齊天數。也可以在 full-time-growing 首頁直接打卡。' },
@@ -134,11 +135,11 @@ function renderHome() {
   api('home').then(function (j) {
     var html = topBar();
     if (!j.plans.length) {
-      html += '<div class="card empty"><div class="e">📖</div><h2>還沒有一同讀經計畫</h2><p class="muted">建立一個，發邀請圖卡到 LINE 群組，大家就能一起讀、一起打卡。</p></div>';
+      html += '<div class="card empty"><div class="e">📖</div><h2>還沒有共同追求計畫</h2><p class="muted">建立一個，發邀請圖卡到 LINE 群組，大家就能一起讀、一起打卡。</p></div>';
     } else {
       html += j.plans.map(planCard).join('');
     }
-    html += '<button class="big" id="new">＋ 建立一同讀經計畫</button>';
+    html += '<button class="big" id="new">＋ 建立共同追求計畫</button>';
     if (j.all && j.all.length) {
       html += '<details class="card" style="margin-top:14px"><summary><b>平台上所有計畫（' + j.all.length + '）</b><span class="muted">・平台管理員</span></summary>' +
         j.all.map(function (p) { return '<div class="row"><div><b>' + esc(p.title) + '</b><div class="muted small">' + esc([p.tag, p.creator, rtMd(p.start) + '～' + rtMd(p.end), p.members + ' 人', p.open ? '' : '已關閉'].filter(Boolean).join('・')) + '</div></div><button class="mini" data-open="' + esc(p.id) + '">開啟</button></div>'; }).join('') + '</details>';
@@ -296,9 +297,9 @@ function renderJoin() {
     '<h1>' + esc(p.title) + '</h1><p class="muted" style="margin:4px 0 0">' + esc(planScope(p)) + (passesOf(p) > 1 ? '・讀 ' + passesOf(p) + ' 遍' : '') + '・共 ' + n + ' 天' + (p.minutes ? '・每天約 ' + esc(p.minutes) : '') + '</p>' +
     (p.desc ? '<p style="white-space:pre-wrap">' + esc(p.desc) + '</p>' : '') +
     '<p class="muted small">已有 ' + S.members.length + ' 人加入' + (S.members.length ? '：' + esc(S.members.slice(0, 12).map(function (m) { return m.name; }).join('、')) + (S.members.length > 12 ? '…' : '') : '') + '</p>';
-  if (!p.open && !S.me.canManage) { view(topBar({ back: true, title: '一同讀經' }) + '<div class="card">' + head + '<div class="info-banner">這個計畫已經關閉加入</div></div>'); bindBack(''); return; }
+  if (!p.open && !S.me.canManage) { view(topBar({ back: true, title: '共同追求' }) + '<div class="card">' + head + '<div class="info-banner">這個計畫已經關閉加入</div></div>'); bindBack(''); return; }
   if (S.unclaimed.length && !renderJoin.typing) {
-    view(topBar({ back: true, title: '加入一同讀經' }) + '<div class="card">' + head + '<h2 style="margin-top:16px">歡迎加入 👋 請點選你的名字</h2>' +
+    view(topBar({ back: true, title: '加入共同追求' }) + '<div class="card">' + head + '<h2 style="margin-top:16px">歡迎加入 👋 請點選你的名字</h2>' +
       S.unclaimed.map(function (u) { return '<button class="ghost pick" data-slot="' + esc(u.slot) + '">' + esc(u.name) + '</button>'; }).join('') +
       '<button class="link" id="other">名單上沒有我</button></div>');
     bindBack('');
@@ -314,7 +315,7 @@ function renderJoin() {
     $('other').onclick = function () { renderJoin.typing = true; renderJoin(); };
     return;
   }
-  view(topBar({ back: true, title: '加入一同讀經' }) + '<div class="card">' + head + '<h1 style="margin-top:16px">歡迎加入 👋</h1>' +
+  view(topBar({ back: true, title: '加入共同追求' }) + '<div class="card">' + head + '<h1 style="margin-top:16px">歡迎加入 👋</h1>' +
     '<h2 style="margin-top:14px">你想在卡片上顯示的名字</h2><input id="nm" maxlength="20" value="' + esc(S.me.name || S.me.lineName) + '">' +
     '<button class="big" id="go">開始</button></div>');
   bindBack('');
@@ -442,7 +443,7 @@ function renderEdit(plan) {
   setBrand(plan);
   if (!F || F._for !== (plan ? plan.id : 'new')) { F = editing ? formFromPlan(plan) : prefillFromUrl(); F._for = plan ? plan.id : 'new'; }
   var f = F, c = f.cfg;
-  var html = topBar({ back: true, title: editing ? '計畫設定' : '建立一同讀經計畫', sub: editing ? plan.title : '' }) + '<div class="card">';
+  var html = topBar({ back: true, title: editing ? '計畫設定' : '建立共同追求計畫', sub: editing ? plan.title : '' }) + '<div class="card">';
   html += '<label class="f">要讀什麼</label><div class="seg" id="kind">' + [['bible', '聖經'], ['book', '書報'], ['custom', '自訂每天內容']].map(function (k) { return '<button type="button" data-k="' + k[0] + '" class="' + (f.kind === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>';
   if (f.kind === 'bible') {
     html += '<label class="f">聖經範圍</label><div class="chips" style="margin-bottom:8px">' + PRESETS.map(function (p, i) { return '<button type="button" data-pre="' + i + '">' + p[0] + '</button>'; }).join('') + '</div>';
@@ -605,7 +606,7 @@ function inviteCard() {
   var names = S.members.map(function (m) { return m.name; });
   var info = [planScope(p), passesOf(p) > 1 ? '讀 ' + passesOf(p) + ' 遍' : '', '共 ' + n + ' 天'].filter(Boolean).join(' · ');
   var body = [
-    T('一同讀經・邀請你一起讀', { size: 'xs', color: '#FFFFFFCC' }),
+    T('共同追求・邀請你一起讀', { size: 'xs', color: '#FFFFFFCC' }),
     T(p.title, { weight: 'bold', size: 'xl', color: '#FFFFFF', margin: 'sm' }),
     T(info, { size: 'sm', color: '#FFFFFFE6', margin: 'sm' }),
   ];
@@ -667,7 +668,7 @@ function renderLinked() {
   view('<div class="linked">' + loading() + '</div>');
   var ho = PARAMS.get('ho');
   (DEMO ? Promise.resolve() : login(ho)).then(function () {
-    view('<div class="card linked"><div class="e">🔗</div><h2>已連結 full-time-growing</h2><p class="muted">回到 full-time-growing 就能看到一同讀經的進度，也可以直接在那裡打卡。</p><button class="big" id="close">好</button><button class="plain" id="home">看我的一同讀經計畫</button></div>');
+    view('<div class="card linked"><div class="e">🔗</div><h2>已連結 full-time-growing</h2><p class="muted">回到 full-time-growing 就能看到共同追求的進度，也可以直接在那裡打卡。</p><button class="big" id="close">好</button><button class="plain" id="home">看我的共同追求計畫</button></div>');
     $('close').onclick = function () { if (!DEMO && liff.isInClient()) liff.closeWindow(); else history.back(); };
     $('home').onclick = function () { go(''); };
   }).catch(fail);

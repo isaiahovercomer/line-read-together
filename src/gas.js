@@ -1,5 +1,5 @@
 /**
- * 一同讀經打卡平台 — Google Apps Script 後端（由 build.sh 產生 Code.gs，請改 src/gas.js、src/shared.js）
+ * 聖經書報共同追求打卡平台 — Google Apps Script 後端（由 build.sh 產生 Code.gs，請改 src/gas.js、src/shared.js）
  * 貼到 Google 試算表的「擴充功能 → Apps Script」。第一次和每次更新程式後執行一次 setup()，再「部署 → 管理部署作業 → 建立新版本」。
  */
 
@@ -42,7 +42,7 @@ function setup() {
   try { addFirstAdmin(); } catch (e) { Logger.log(e.message); }
 }
 
-function doGet() { return json({ ok: true, msg: '一同讀經打卡平台運作中' }); }
+function doGet() { return json({ ok: true, msg: '聖經書報共同追求打卡平台運作中' }); }
 
 function doPost(e) {
   let out;
@@ -271,7 +271,7 @@ function planValues(input) {
   const sched = buildSchedule(plan);
   if (!sched.length) throw new Error('排不出日程，請檢查範圍和日期');
   if (sched.length > 1100) throw new Error('日程太長（超過 3 年），請縮短');
-  const title = str(input.title, 40) || planScope(plan) || '一同讀經';
+  const title = str(input.title, 40) || planScope(plan) || '共同追求';
   return { title: title, tag: str(input.tag, 30), kind: kind, cfg: cfg, start: start, end: end || scheduleEnd(sched, plan), minutes: str(input.minutes, 20), desc: str(input.desc, 300), theme: THEMES.indexOf(input.theme) >= 0 ? input.theme : 'brick' };
 }
 function rowToPlan(r) {
