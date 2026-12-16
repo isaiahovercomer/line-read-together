@@ -95,7 +95,7 @@ function cleanCfg(kind, c) {
   }
   out.link = cleanUrl(c.link);
   out.roster = (Array.isArray(c.roster) ? c.roster : []).map(function (x) { return str(x, 20); }).filter(Boolean).slice(0, 200);
-  out.autoPost = ['smart', 'always', 'off'].indexOf(c.autoPost) >= 0 ? c.autoPost : 'smart';
+  out.autoPost = ['firstLast', 'off'].indexOf(c.autoPost) >= 0 ? c.autoPost : 'always'; // 預設：每個人讀完都發最新進度卡
   out.src = str(c.src, 40);
   return out;
 }
@@ -111,7 +111,7 @@ function planValues(input) {
   return { title: str(input.title, 40) || planScope(plan) || '共同追求', tag: str(input.tag, 30), kind: kind, cfg: cfg, start: start, end: end || scheduleEnd(sched, plan), minutes: str(input.minutes, 20), desc: str(input.desc, 300), theme: THEME_KEYS.indexOf(input.theme) >= 0 ? input.theme : 'brick' };
 }
 function rowToPlan(r) {
-  return { id: r.id, title: r.title, tag: r.tag || '', kind: KINDS.indexOf(r.kind) >= 0 ? r.kind : 'bible', cfg: parseJson(r.cfg, {}), start: r.start, end: r.end_date, minutes: r.minutes || '', desc: r.descr || '', theme: r.theme || 'brick', open: !!r.open, creator: r.creator || '', creatorId: r.creator_id || '', created: r.created || '' };
+  return { id: r.id, title: r.title, tag: r.tag || '', kind: KINDS.indexOf(r.kind) >= 0 ? r.kind : 'bible', cfg: parseJson(r.cfg, {}), start: r.start, end: r.end_date, minutes: r.minutes || '', desc: r.descr || '', theme: r.theme || 'brick', coverV: r.cover_v || 0, open: !!r.open, creator: r.creator || '', creatorId: r.creator_id || '', created: r.created || '' };
 }
 async function findPlan(env, id) {
   if (!id) throw bad('缺少計畫代碼');
@@ -135,6 +135,20 @@ async function updatePlan(env, id, input) {
   var v = planValues(input);
   await env.DB.prepare('UPDATE plans SET title=?, tag=?, kind=?, cfg=?, start=?, end_date=?, minutes=?, descr=?, theme=?, updated=? WHERE id=?')
     .bind(v.title, v.tag, v.kind, JSON.stringify(v.cfg), v.start, v.end, v.minutes, v.desc, v.theme, stamp(), id).run();
+}
+
+/** 封面圖：存 D1（base64），/cover?p= 讀出；空字串＝改回預設圖 */
+async function setCover(env, pid, image) {
+  image = String(image || '');
+  if (!image) { await env.DB.batch([env.DB.prepare('DELETE FROM covers WHERE plan_id = ?').bind(pid), env.DB.prepare('UPDATE plans SET cover_v = 0 WHERE id = ?').bind(pid)]); return; }
+  var m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(image);
+  if (!m) throw bad('圖片格式不對');
+  if (m[2].length > 1400000) throw bad('圖片太大，請換小一點的圖');
+  var v = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO covers (plan_id, mime, data, updated) VALUES (?,?,?,?) ON CONFLICT(plan_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated = excluded.updated').bind(pid, m[1], m[2], v),
+    env.DB.prepare('UPDATE plans SET cover_v = ? WHERE id = ?').bind(v, pid),
+  ]);
 }
 
 /* ---------- 成員、打卡 ---------- */
@@ -357,8 +371,9 @@ export async function onRequestPost(ctx) {
         case 'createPlan': out = { ok: true, planId: await createPlan(env, user, req.plan || {}, req.name) }; break;
         case 'updatePlan': plan = await P(); await needManage(env, user, plan); await updatePlan(env, plan.id, req.plan || {}); out = Object.assign({ ok: true }, await planState(env, user, await P())); break;
         case 'setOpen': plan = await P(); await needManage(env, user, plan); await env.DB.prepare('UPDATE plans SET open = ? WHERE id = ?').bind(req.open ? 1 : 0, plan.id).run(); out = Object.assign({ ok: true }, await planState(env, user, await P())); break;
+        case 'setCover': plan = await P(); await needManage(env, user, plan); await setCover(env, plan.id, req.image); out = Object.assign({ ok: true }, await planState(env, user, await P())); break;
         case 'deletePlan': plan = await P(); await needManage(env, user, plan);
-          await env.DB.batch([env.DB.prepare('DELETE FROM checks WHERE plan_id = ?').bind(plan.id), env.DB.prepare('DELETE FROM members WHERE plan_id = ?').bind(plan.id), env.DB.prepare('DELETE FROM plans WHERE id = ?').bind(plan.id)]);
+          await env.DB.batch([env.DB.prepare('DELETE FROM covers WHERE plan_id = ?').bind(plan.id), env.DB.prepare('DELETE FROM checks WHERE plan_id = ?').bind(plan.id), env.DB.prepare('DELETE FROM members WHERE plan_id = ?').bind(plan.id), env.DB.prepare('DELETE FROM plans WHERE id = ?').bind(plan.id)]);
           out = { ok: true }; break;
         case 'join': plan = await P(); await joinPlan(env, user, plan, req.name, req.slot); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
         case 'rename': plan = await P(); var nm = str(req.name, 20); if (!nm) throw bad('請輸入名字');

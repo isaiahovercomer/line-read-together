@@ -5,6 +5,7 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
+  ['1.4.0', '2026/12/16', '每個人讀完都自動把最新進度卡發回群組（預設，可在設定改）；群組進度卡改成精簡版：上方封面圖、讀完的人排成一行並標🔥、還在路上只列前幾位、「看完整名單」按鈕；建立計畫時可上傳封面圖', 'After each check-in the latest progress card goes back to the group (default; changeable in settings); compact progress card with a cover picture, readers in one line with 🔥, and a “Full list” button; upload a cover picture for each plan'],
   ['1.3.0', '2026/12/16', '英文介面（右上角切換）；開啟更快（先顯示上次的畫面、背景再更新，打卡立刻生效）；打卡可留一句今天的享受；提醒還在路上的人；讀經文連結（原文聖經）；複製文字版進度；用舊計畫當範本再建一個；全部讀完的慶祝卡', 'English interface (switch at top right); faster opening (shows the last screen at once and refreshes in the background; check-ins take effect instantly); add a one-line note when checking in; remind those still reading; links to the Bible text; copy the progress as text; reuse a plan as a template; a celebration card when you finish'],
   ['1.2.1', '2026/12/16', '加上分享連結的預覽縮圖（LINE、FB 貼網址會顯示圖卡）', 'Link preview image for sharing'],
   ['1.2.0', '2026/12/16', '快速建立：貼一段文字、網址或上傳圖片，AI 自動辨識範圍、日期、遍數、篇目，填好表單再自己調整', 'Quick setup: paste text or a link, or upload a picture, and AI fills in the plan'],
@@ -50,10 +51,11 @@ function tourSteps() {
     { since: 1, ill: '💌', t: T('發邀請圖卡到群組'), d: T('按「邀請大家一起讀」，選 LINE 群組或朋友；大家點圖卡上的「一起讀」就加入了。') },
     { since: 1, ill: '✅', t: T('每天讀完按一下'), d: T('讀完按「我讀完了」，還可以留一句今天的享受。在群組裡打開的話，最新進度卡會發回群組，大家互相激勵。漏掉的日子可以補讀。') },
     { since: 3, ill: '📣', t: T('互相提醒、一起享受'), d: T('有人還在路上，可以發提醒卡；聖經計畫有「讀經文」連結；進度可以複製成文字貼到群組。') },
+    { since: 4, ill: '🖼️', t: T('精簡進度卡＋封面圖'), d: T('每個人讀完，最新的精簡進度卡就會自動發回群組，大家都看得到誰讀完了。建立計畫時可以上傳封面圖，放在卡片最上面。') },
     { since: 1, ill: '🔥', t: T('一起看進度'), d: T('看今天誰讀完了、這週的打卡表、全員連續到齊天數。也可以在 full-time-growing 首頁直接打卡。') },
   ];
 }
-var TOUR_VERSION = 3;
+var TOUR_VERSION = 4;
 
 var THEMES = {
   brick:  { zh: '磚紅', en: 'Brick red', c: '#B5563C', soft: '#F6EDE3' },
@@ -258,16 +260,16 @@ function planCard(p) {
 
 /* ================= 計畫頁 ================= */
 function loadPlan(pid) {
-  var cached = cacheGet('plan.' + pid);
-  if (S && S.plan.id === pid) render();
-  else if (cached) { keep(cached); render(); }
+  var cached = cacheGet('plan.' + pid), shown = false;
+  if (S && S.plan.id === pid) { render(); shown = true; }
+  else if (cached) { keep(cached); render(); shown = true; }
   else view(loading());
   api('plan', { planId: pid }).then(function (j) {
     cachePut('plan.' + pid, j);
     if (PARAMS.get('p') !== pid) return;
     var changed = !S || S.plan.id !== pid || JSON.stringify(stripLocal(S)) !== JSON.stringify(j);
     keep(j);
-    if (changed && !editingNow()) render(true);
+    if (!shown || (changed && !editingNow())) render(shown);
   }).catch(function (e) { if (!S || S.plan.id !== pid) fail(e); else toast(e.message); });
 }
 function stripLocal(s) { var o = {}; for (var k in s) if (k !== 'sched') o[k] = s[k]; return o; }
@@ -590,7 +592,7 @@ function prefillFromUrl() {
 function blankForm() {
   var t = DEMO ? DEMO_TODAY : rtS(new Date(Date.now() + 8 * 3600e3));
   return { today: t, title: '', tag: '', kind: 'bible', start: t, end: rtAdd(t, 29), minutes: T('3–5 分鐘'), desc: '', theme: 'brick',
-    cfg: { ranges: [{ from: [59, 1], to: [60, 3] }], passes: 1, pace: 'period', perDay: 1, rest: [], items: [], days: [], book: '', link: '', roster: [], autoPost: 'smart' } };
+    cfg: { ranges: [{ from: [59, 1], to: [60, 3] }], passes: 1, pace: 'period', perDay: 1, rest: [], items: [], days: [], book: '', link: '', roster: [], autoPost: 'always' } };
 }
 function formFromPlan(p) {
   var f = blankForm();
@@ -647,8 +649,9 @@ function renderEdit(plan) {
     '<label class="f" for="desc">' + T('說明') + ' <span class="muted">' + T('選填，顯示在邀請頁') + '</span></label><textarea id="desc" rows="3" placeholder="' + T('例：一起在 1/30 特會前把彼得前後書讀十遍！') + '">' + esc(f.desc) + '</textarea>' +
     '<label class="f" for="link">' + T('讀的內容網址') + ' <span class="muted">' + T('選填，每天的卡片上會有連結') + '</span></label><input id="link" inputmode="url" placeholder="https://…" value="' + esc(c.link) + '">' +
     '<label class="f">' + T('色調') + '</label><div class="chips" id="theme">' + Object.keys(THEMES).map(function (k) { return '<button type="button" class="swatch ' + (f.theme === k ? 'on' : '') + '" data-t="' + k + '" title="' + THEMES[k][LANG] + '" aria-label="' + THEMES[k][LANG] + '" style="background:' + THEMES[k].c + '"></button>'; }).join('') + '</div>' +
+    '<label class="f">' + T('封面圖') + ' <span class="muted">' + T('放在群組進度卡最上面；沒上傳就用預設圖') + '</span></label><div class="cover-pick"><img id="coverImg" src="' + esc(F._cover !== undefined ? (F._cover || defaultCover(f.theme)) : coverUrl(plan || { theme: f.theme })) + '" alt=""><div><label class="plain qpick" style="margin-top:0">' + T('🖼️ 上傳封面圖') + '<input id="coverFile" type="file" accept="image/*" hidden></label><button type="button" class="link" id="coverReset">' + T('用預設圖') + '</button></div></div>' +
     '<label class="f" for="roster">' + T('預先名單') + ' <span class="muted">' + T('選填，一行一個名字；加入時點自己的名字就好') + '</span></label><textarea id="roster" rows="4" placeholder="' + esc(T('黃弟兄\n陳弟兄')) + '">' + esc((c.roster || []).join('\n')) + '</textarea>' +
-    '<label class="f" for="autoPost">' + T('打卡後自動發進度卡到群組') + '</label><select id="autoPost"><option value="smart"' + (c.autoPost === 'smart' ? ' selected' : '') + '>' + T('第一個讀完和全員到齊時才發（不洗版）') + '</option><option value="always"' + (c.autoPost === 'always' ? ' selected' : '') + '>' + T('每個人讀完都發') + '</option><option value="off"' + (c.autoPost === 'off' ? ' selected' : '') + '>' + T('不自動發，自己按才發') + '</option></select>' +
+    '<label class="f" for="autoPost">' + T('打卡後自動發進度卡到群組') + '</label><select id="autoPost"><option value="always"' + (postMode(c) === 'always' ? ' selected' : '') + '>' + T('每個人讀完都發最新進度卡') + '</option><option value="firstLast"' + (postMode(c) === 'firstLast' ? ' selected' : '') + '>' + T('第一個讀完和全員到齊時才發') + '</option><option value="off"' + (postMode(c) === 'off' ? ' selected' : '') + '>' + T('不自動發，自己按才發') + '</option></select>' +
     '</div>';
   html += '<div class="sticky-go"><button class="big" id="save" style="margin-top:0">' + (editing ? T('儲存') : T('建立並邀請大家')) + '</button></div>';
   if (editing) html += '<button class="plain" id="toggleOpen">' + (plan.open ? T('關閉加入（不再讓新的人加入）') : T('重新開放加入')) + '</button><button class="plain" id="again">' + T('用這個計畫再建一個') + '</button><button class="link danger" id="del">' + T('刪除這個計畫') + '</button>';
@@ -688,7 +691,7 @@ function renderEdit(plan) {
   $$('#kind [data-k]').forEach(function (b) { b.onclick = function () { collect(); f.kind = b.dataset.k; renderEdit(plan); }; });
   $$('#pace [data-v]').forEach(function (b) { b.onclick = function () { collect(); c.pace = b.dataset.v; renderEdit(plan); }; });
   $$('#rest [data-w]').forEach(function (b) { b.onclick = function () { var w = +b.dataset.w, i = c.rest.indexOf(w); if (i >= 0) c.rest.splice(i, 1); else c.rest.push(w); b.classList.toggle('on'); preview(); }; });
-  $$('#theme [data-t]').forEach(function (b) { b.onclick = function () { f.theme = b.dataset.t; $$('#theme .swatch').forEach(function (x) { x.classList.toggle('on', x === b); }); setBrand({ theme: f.theme }); }; });
+  $$('#theme [data-t]').forEach(function (b) { b.onclick = function () { f.theme = b.dataset.t; $$('#theme .swatch').forEach(function (x) { x.classList.toggle('on', x === b); }); setBrand({ theme: f.theme }); var ci = $('coverImg'); if (ci && (F._cover === '' || (F._cover === undefined && !(plan && plan.coverV)))) ci.src = defaultCover(f.theme); }; });
   $$('[data-pre]').forEach(function (b) { b.onclick = function () { collect(); var p = PRESETS[+b.dataset.pre]; c.ranges = p[1].map(function (x) { return { from: [x[0], x[1]], to: [x[2], x[3]] }; }); if (!f.title) f.title = T(p[0]); renderEdit(plan); }; });
   $$('[data-rx]').forEach(function (b) { b.onclick = function () { collect(); c.ranges.splice(+b.dataset.rx, 1); renderEdit(plan); }; });
   $$('select[data-r]').forEach(function (s) {
@@ -706,6 +709,11 @@ function renderEdit(plan) {
     var file = this.files && this.files[0]; if (!file) return;
     shrinkImage(file, 1280).then(function (url) { collect(); F._quick = $('qText').value; F._img = url; renderEdit(plan); }).catch(function () { toast(T('讀不到這張圖片')); });
   };
+  if ($('coverFile')) $('coverFile').onchange = function () {
+    var file = this.files && this.files[0]; if (!file) return;
+    shrinkImage(file, 1040).then(function (url) { F._cover = url; $('coverImg').src = url; }).catch(function () { toast(T('讀不到這張圖片')); });
+  };
+  if ($('coverReset')) $('coverReset').onclick = function () { F._cover = ''; $('coverImg').src = defaultCover(f.theme); };
   if ($('qImgX')) $('qImgX').onclick = function () { collect(); F._quick = $('qText').value; F._img = ''; renderEdit(plan); };
   if ($('qGo')) $('qGo').onclick = function () {
     var text = $('qText').value.trim(), btn = this;
@@ -726,7 +734,13 @@ function renderEdit(plan) {
     if (!s.length) { toast(T('還排不出日程，請檢查範圍和日期')); return; }
     var btn = this; btn.disabled = true; btn.textContent = T('儲存中…');
     var body = { title: f.title.trim(), tag: f.tag.trim(), kind: f.kind, start: f.start, end: c.pace === 'perDay' ? '' : f.end, minutes: f.minutes.trim(), desc: f.desc.trim(), theme: f.theme, cfg: c };
-    var p = editing ? api('updatePlan', { planId: plan.id, plan: body }) : api('createPlan', { plan: body });
+    var cover = F._cover;
+    var p = (editing ? api('updatePlan', { planId: plan.id, plan: body }) : api('createPlan', { plan: body })).then(function (j) {
+      if (cover === undefined || (cover === '' && !editing)) return j;
+      var pid = editing ? plan.id : j.planId;
+      btn.textContent = T('上傳封面圖中…');
+      return api('setCover', { planId: pid, image: cover }).then(function (k) { return editing ? k : j; }).catch(function (e) { toast(e.message); return j; });
+    });
     p.then(function (j) {
       F = null; cacheDrop('home');
       if (editing) { keep(j); cachePut('plan.' + plan.id, j); go('p=' + plan.id); toast(T('已儲存')); }
@@ -781,48 +795,58 @@ function bubble(body, buttons, size) {
   return { type: 'bubble', size: size || 'giga', body: { type: 'box', layout: 'vertical', paddingAll: '20px', backgroundColor: '#FFFDF9', contents: body },
     footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '14px', backgroundColor: '#FFFDF9', contents: buttons.filter(Boolean) } };
 }
+function defaultCover(theme) { return location.origin + '/img/cover-' + (THEMES[theme] ? theme : 'brick') + '.jpg'; }
+function coverUrl(p) {
+  if (DEMO && p._coverData) return p._coverData;
+  return p && p.coverV ? location.origin + '/cover?p=' + encodeURIComponent(p.id) + '&v=' + p.coverV : defaultCover(p && p.theme);
+}
+/** 打卡後自動發卡的方式（舊的 smart 也當作每次都發） */
+function postMode(cfg) { var m = cfg && cfg.autoPost; return m === 'firstLast' || m === 'off' ? m : 'always'; }
+function shortNames(list, max) {
+  var names = list.slice(0, max).join(T('、'));
+  return list.length > max ? names + T(' …等 {n} 人', { n: list.length }) : names;
+}
+/** 群組進度卡（精簡版）：封面圖、今天讀什麼、幾人讀完、讀完的人一行（🔥＝連續 2 天以上）、還在路上前幾位 */
 function progressCard(reporterName) {
   var p = S.plan, th = themeOf(p), today = S.today;
   var b = todayBoard(p, S.sched, S.checks, S.members, today), day = cardDay();
-  var pct = b.total ? Math.max(2, Math.round(b.done.length / b.total * 100)) : 2;
+  var pct = b.total ? Math.max(3, Math.round(b.done.length / b.total * 100)) : 3;
+  var pass = [passLabel(day, p)].filter(Boolean).join('');
   var body = [
     TX([p.tag, wdLabel(today)].filter(Boolean).join(' · '), { size: 'sm', color: '#8A7A70' }),
-    TX((b.day ? T('今天讀 {x}', { x: day.label }) : T('下次讀 {x}', { x: day.label })), { weight: 'bold', size: 'xl', color: '#3B2A22', margin: 'sm' }),
+    { type: 'box', layout: 'baseline', margin: 'sm', contents: [
+      TX(b.day ? T('今天讀 {x}', { x: day.label }) : T('下次讀 {x}', { x: day.label }), { weight: 'bold', size: 'xl', color: '#3B2A22', flex: 5 }),
+      pass ? TX(pass, { size: 'sm', color: th.c, align: 'end', flex: 2 }) : null,
+    ].filter(Boolean) },
   ];
-  var sub = [passLabel(day, p), p.minutes ? T('約 {m}', { m: p.minutes }) : ''].filter(Boolean).join(' · ');
-  if (sub) body.push(TX(sub, { size: 'sm', color: th.c, weight: 'bold', margin: 'sm' }));
   if (b.day) {
-    body.push({ type: 'box', layout: 'horizontal', margin: 'lg', contents: [TX(T('今天 {d} / {n} 人讀完', { d: b.done.length, n: b.total }), { weight: 'bold', size: 'md', flex: 6, color: '#3B2A22' }), TX(b.groupStreak ? T('全員連續 {n} 天 🔥', { n: b.groupStreak }) : T('全員到齊開始連續'), { size: 'xs', color: '#8A7A70', align: 'end', flex: 5, gravity: 'center' })] });
-    body.push({ type: 'box', layout: 'vertical', margin: 'md', height: '8px', cornerRadius: '4px', backgroundColor: '#E8DCCF', contents: [{ type: 'box', layout: 'vertical', width: pct + '%', height: '8px', cornerRadius: '4px', backgroundColor: th.c, contents: [] }] });
-    body.push({ type: 'separator', margin: 'lg', color: '#E8DCCF' });
+    body.push(TX(T('今天 {d} / {n} 人讀完', { d: b.done.length, n: b.total }), { weight: 'bold', size: 'md', color: '#3B2A22', margin: 'lg' }));
+    body.push({ type: 'box', layout: 'vertical', margin: 'md', height: '10px', cornerRadius: '5px', backgroundColor: '#ECE2D6', contents: [{ type: 'box', layout: 'vertical', width: pct + '%', height: '10px', cornerRadius: '5px', backgroundColor: th.c, contents: [] }] });
     if (b.done.length) {
-      body.push(TX(T('✅ 讀完了'), { weight: 'bold', color: '#2F7D4F', margin: 'lg' }));
-      var max = 25;
-      b.done.slice(0, max).forEach(function (m, i) {
-        var c = S.checks[m.userId] && S.checks[m.userId][today];
-        body.push({ type: 'box', layout: 'horizontal', margin: 'sm', contents: [TX((i + 1) + '. ' + m.name + (i === 0 ? ' 🥇' : ''), { size: 'md', color: '#3B2A22', flex: 8 }), TX('✓', { size: 'md', color: '#2F7D4F', align: 'end', flex: 1 })] });
-        if (c && c.note) body.push(TX('💬 ' + (c.note.length > 40 ? c.note.slice(0, 40) + '…' : c.note), { size: 'xs', color: '#8A7A70', offsetStart: '18px' }));
-      });
-      if (b.done.length > max) body.push(TX(T('…還有 {n} 人', { n: b.done.length - max }), { size: 'sm', color: '#8A7A70', margin: 'sm' }));
+      var doneNames = b.done.map(function (m) { return m.name + (personalStats(p, S.sched, S.checks, m.userId, today).streak >= 2 ? '🔥' : ''); });
+      body.push(TX('✅ ' + shortNames(doneNames, 30), { size: 'md', color: '#3B2A22', margin: 'lg' }));
     }
-    if (b.left.length) {
-      body.push({ type: 'separator', margin: 'lg', color: '#E8DCCF' });
-      body.push({ type: 'box', layout: 'horizontal', margin: 'lg', contents: [TX(T('⏳ 還在路上'), { weight: 'bold', color: '#3B2A22', flex: 5 }), TX(T('{n} 人', { n: b.left.length }), { color: '#8A7A70', align: 'end', flex: 2 })] });
-      var names = b.left.map(function (m) { return m.name; }).join(T('、'));
-      body.push(TX(names.length > 220 ? names.slice(0, 220) + '…' : names, { size: 'sm', color: '#8A7A70', margin: 'sm' }));
-      body.push(TX(T('再 {n} 人，今天就全員到齊 💪', { n: b.left.length }), { size: 'md', color: th.c, margin: 'lg' }));
-    } else if (b.total) {
-      body.push(TX(T('🎉 今天全員到齊！感謝主'), { size: 'md', weight: 'bold', color: th.c, margin: 'lg' }));
-    }
+    if (b.left.length) body.push(TX('⏳ ' + shortNames(b.left.map(function (m) { return m.name; }), 8), { size: 'md', color: '#8A7A70', margin: 'sm' }));
+    else if (b.total) body.push(TX(T('🎉 今天全員到齊！感謝主'), { size: 'md', weight: 'bold', color: th.c, margin: 'sm' }));
+    var noted = b.done.filter(function (m) { var c = S.checks[m.userId][today]; return c && c.note; }).sort(function (x, y) { return String(S.checks[y.userId][today].at).localeCompare(String(S.checks[x.userId][today].at)); })[0];
+    if (noted) body.push(TX('💬 ' + noted.name + '：' + (function (n) { return n.length > 36 ? n.slice(0, 36) + '…' : n; })(S.checks[noted.userId][today].note), { size: 'sm', color: '#8A7A70', margin: 'md' }));
+    if (b.groupStreak >= 2) body.push(TX(T('🔥 全員連續 {n} 天', { n: b.groupStreak }), { size: 'sm', color: th.c, margin: 'sm', weight: 'bold' }));
   }
+  var btnBox = { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
+    { type: 'button', style: 'primary', color: th.c, height: 'md', action: { type: 'uri', label: b.day ? T('我也讀完了') : T('打開讀經計畫'), uri: liffUrl('p=' + p.id) } },
+    { type: 'button', style: 'secondary', color: '#F3EADF', height: 'md', action: { type: 'uri', label: T('看完整名單'), uri: liffUrl('p=' + p.id) } },
+  ] };
+  var foot = [btnBox], rb = readBtn(day, th.c);
+  if (rb) foot.push(rb);
   return {
     type: 'flex',
     altText: (reporterName ? T('{n} 讀完了・', { n: reporterName }) : '') + p.title + (b.day ? T('：今天 {d}/{n} 人讀完', { d: b.done.length, n: b.total }) : ''),
-    contents: bubble(body, [
-      { type: 'button', style: 'primary', color: th.c, height: 'md', action: { type: 'uri', label: b.day ? T('我也讀完了') : T('打開讀經計畫'), uri: liffUrl('p=' + p.id) } },
-      readBtn(day, th.c),
-      { type: 'button', style: 'link', height: 'sm', color: '#8A7A70', action: { type: 'uri', label: T('看這週大家的進度'), uri: liffUrl('p=' + p.id + '&page=week') } },
-    ])
+    contents: {
+      type: 'bubble', size: 'giga',
+      hero: { type: 'image', url: coverUrl(p), size: 'full', aspectRatio: '20:13', aspectMode: 'cover', action: { type: 'uri', label: 'open', uri: liffUrl('p=' + p.id) } },
+      body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingBottom: '8px', backgroundColor: '#FFFDF9', contents: body },
+      footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '14px', paddingTop: '6px', backgroundColor: '#FFFDF9', contents: foot },
+    }
   };
 }
 function reminderCard() {
@@ -885,6 +909,7 @@ function inviteCard() {
     type: 'flex', altText: T('邀請你一起讀：{t}', { t: p.title }),
     contents: {
       type: 'bubble', size: 'mega',
+      hero: { type: 'image', url: coverUrl(p), size: 'full', aspectRatio: '20:13', aspectMode: 'cover' },
       header: { type: 'box', layout: 'vertical', paddingAll: '18px', backgroundColor: th.c, contents: head },
       body: { type: 'box', layout: 'vertical', paddingAll: '18px', backgroundColor: '#FFFDF9', contents: main },
       footer: { type: 'box', layout: 'vertical', paddingAll: '14px', backgroundColor: '#FFFDF9', contents: [{ type: 'button', style: 'primary', color: th.c, action: { type: 'uri', label: T('一起讀 🙌'), uri: liffUrl('p=' + p.id) } }] }
@@ -914,7 +939,7 @@ function send(msg) { return inChat() ? sendHere(msg) : pick(msg, false); }
 function shareProgress() { return send(progressCard()); }
 function shareInvite() { return send(inviteCard()); }
 function afterReport() {
-  var mode = S.plan.cfg.autoPost || 'smart', b = todayBoard(S.plan, S.sched, S.checks, S.members, S.today);
+  var mode = postMode(S.plan.cfg), b = todayBoard(S.plan, S.sched, S.checks, S.members, S.today);
   var me = S.members.filter(function (m) { return m.userId === S.me.userId; })[0];
   var st = personalStats(S.plan, S.sched, S.checks, S.me.userId, S.today);
   if (st.done >= st.days && st.days) setTimeout(function () { var m = modal('<div class="tour-ill">🏆</div><h2 class="center">' + T('全部讀完了！感謝主') + '</h2><button class="big" id="fShare">' + T('分享讀完了的喜樂') + '</button><button class="link" data-close>' + T('關閉') + '</button>'); m.querySelector('#fShare').onclick = function () { m.remove(); send(finishCard()); }; }, 600);

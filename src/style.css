@@ -156,3 +156,8 @@ input[type=date] { min-width:0; padding:11px 8px; font-size:15px; }
 .scroll { overflow-x:auto; }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+
+/* v1.4 封面圖 */
+.cover-pick { display:flex; gap:12px; align-items:center; }
+.cover-pick img { width:46%; aspect-ratio:20/13; object-fit:cover; border-radius:12px; border:1px solid var(--line); background:var(--soft); }
+.cover-pick > div { flex:1; min-width:0; }

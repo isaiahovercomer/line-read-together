@@ -62,6 +62,7 @@ function demoApi(action, x) {
           case 'createPlan': var id = 'rnew' + Date.now(); DEMO_DB.plans[id] = { plan: Object.assign({ id: id, open: true, creator: '簡晨光', creatorId: 'Ume' }, x.plan), members: [{ userId: 'Ume', name: '簡晨光', joined: DEMO_TODAY }], checks: {} }; return res({ ok: true, planId: id });
           case 'updatePlan': Object.assign(P.plan, x.plan); return res(demoState(x.planId));
           case 'setOpen': P.plan.open = x.open; return res(demoState(x.planId));
+          case 'setCover': P.plan._coverData = x.image || ''; P.plan.coverV = x.image ? Date.now() : 0; return res(demoState(x.planId));
           case 'deletePlan': delete DEMO_DB.plans[x.planId]; return res({ ok: true });
           case 'aiParse': return res({ ok: true, draft: parsePlanText(x.text || '', DEMO_TODAY), ai: false, note: x.image ? '預覽模式不辨識圖片' : '預覽模式用文字規則辨識' });
           case 'myData': return res({ ok: true, lineName: '簡晨光 Isaiah Chien', name: '簡晨光', joined: [{ plan: '彼得書信讀十遍', name: '簡晨光' }], checks: 4, created: ['彼得書信讀十遍', '神話語的職事'] });

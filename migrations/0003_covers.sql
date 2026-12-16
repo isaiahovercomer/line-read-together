@@ -1,0 +1,3 @@
+-- 計畫封面圖（LINE 進度卡上方的大圖）
+ALTER TABLE plans ADD COLUMN cover_v INTEGER DEFAULT 0;
+CREATE TABLE IF NOT EXISTS covers (plan_id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER);
