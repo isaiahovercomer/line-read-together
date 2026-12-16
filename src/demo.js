@@ -12,6 +12,8 @@ function demoInit() {
     checks[m.userId] = {};
     ['2026-12-12', '2026-12-13', '2026-12-14'].forEach(function (d, k) { if ((i + k) % 5 !== 3 || m.userId === 'Ume') checks[m.userId][d] = { at: d + ' 07:0' + (i % 9), late: false }; });
     if (i < 9) checks[m.userId]['2026-12-15'] = { at: '2026/12/15 06:' + (10 + i * 3), late: false };
+    if (i === 0) checks[m.userId]['2026-12-15'].note = '我們是蒙揀選的寄居者，盼望是活的！';
+    if (i === 2) checks[m.userId]['2026-12-15'].note = '神的大能保守我們';
   });
   checks.U9['2026-12-13'] = { at: '2026/12/15 21:00', late: true };
   var peter = { id: 'rdemo1', title: '彼得書信讀十遍', tag: '高中弟兄之家', kind: 'bible', start: '2026-12-12', end: '2027-01-29', minutes: '3–5 分鐘', desc: '每天約 3–5 分鐘，一起在 1/30 特會前把彼得前後書讀十遍！', theme: 'brick', open: true, creator: '簡晨光', creatorId: 'Ume', created: '',
@@ -39,7 +41,7 @@ function demoSummary(x) {
   var p = x.plan, s = buildSchedule(p), st = personalStats(p, s, x.checks, 'Ume', DEMO_TODAY), b = todayBoard(p, s, x.checks, x.members, DEMO_TODAY);
   var next = s.filter(function (d) { return d.date >= DEMO_TODAY; })[0];
   return { id: p.id, title: p.title, tag: p.tag, kind: p.kind, scope: planScope(p), start: p.start, end: scheduleEnd(s, p), theme: p.theme, minutes: p.minutes, members: x.members.length, joined: true, mine: true,
-    today: st.todayDay ? { date: st.todayDay.date, label: st.todayDay.label, pass: passLabel(st.todayDay, p), done: st.todayDone } : null, next: next ? { date: next.date, label: next.label } : null,
+    today: st.todayDay ? { date: st.todayDay.date, label: st.todayDay.label, pass: passLabel(st.todayDay, p), p1: st.todayDay.pass, p2: st.todayDay.pass2, bc: st.todayDay.bc, done: st.todayDone } : null, next: next ? { date: next.date, label: next.label, bc: next.bc } : null,
     doneToday: b.done.length, groupStreak: b.groupStreak, streak: st.streak, pct: st.pct, passes: st.passes, passTotal: st.passTotal, missed: st.missed.length, ended: DEMO_TODAY > scheduleEnd(s, p) };
 }
 function demoApi(action, x) {
@@ -51,7 +53,7 @@ function demoApi(action, x) {
           case 'home': case 'myPlans':
             return res({ ok: true, me: { userId: 'Ume', name: '簡晨光' }, plans: Object.keys(DEMO_DB.plans).map(function (k) { return demoSummary(DEMO_DB.plans[k]); }), all: Object.keys(DEMO_DB.plans).map(function (k) { var p = DEMO_DB.plans[k].plan; return { id: p.id, title: p.title, tag: p.tag, creator: p.creator, start: p.start, end: p.end, members: DEMO_DB.plans[k].members.length, open: p.open }; }) });
           case 'plan': return res(demoState(x.planId));
-          case 'report': (P.checks.Ume = P.checks.Ume || {})[x.date] = { at: '2026/12/15 08:' + String(new Date().getSeconds()).padStart(2, '0'), late: x.date < DEMO_TODAY }; return res(demoState(x.planId));
+          case 'report': var cc = (P.checks.Ume = P.checks.Ume || {}); cc[x.date] = cc[x.date] || { at: '2026/12/15 08:' + String(new Date().getSeconds()).padStart(2, '0'), late: x.date < DEMO_TODAY }; if (x.note) cc[x.date].note = x.note; return res(demoState(x.planId));
           case 'unreport': delete P.checks.Ume[x.date]; return res(demoState(x.planId));
           case 'join': P.members.push({ userId: 'Ume', name: x.slot ? P.plan.cfg.roster[+x.slot] : x.name, joined: DEMO_TODAY }); return res(demoState(x.planId));
           case 'rename': P.members.forEach(function (m) { if (m.userId === 'Ume') m.name = x.name; }); return res(demoState(x.planId));

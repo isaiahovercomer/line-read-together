@@ -21,6 +21,83 @@ var BOOKS = [
   ['猶大書', '猶', 1], ['啟示錄', '啟', 22]
 ];
 var NT_START = 39;
+/** 英文：[OSIS 代碼（原文聖經網頁用）, 全名, 恢復本英文簡稱] */
+var BOOKS_EN = [
+  ['Gen', 'Genesis', 'Gen.'],
+  ['Exod', 'Exodus', 'Exo.'],
+  ['Lev', 'Leviticus', 'Lev.'],
+  ['Num', 'Numbers', 'Num.'],
+  ['Deut', 'Deuteronomy', 'Deut.'],
+  ['Josh', 'Joshua', 'Josh.'],
+  ['Judg', 'Judges', 'Judg.'],
+  ['Ruth', 'Ruth', 'Ruth'],
+  ['1Sam', '1 Samuel', '1 Sam.'],
+  ['2Sam', '2 Samuel', '2 Sam.'],
+  ['1Kgs', '1 Kings', '1 Kings'],
+  ['2Kgs', '2 Kings', '2 Kings'],
+  ['1Chr', '1 Chronicles', '1 Chron.'],
+  ['2Chr', '2 Chronicles', '2 Chron.'],
+  ['Ezra', 'Ezra', 'Ezra'],
+  ['Neh', 'Nehemiah', 'Neh.'],
+  ['Esth', 'Esther', 'Esth.'],
+  ['Job', 'Job', 'Job'],
+  ['Ps', 'Psalms', 'Psa.'],
+  ['Prov', 'Proverbs', 'Prov.'],
+  ['Eccl', 'Ecclesiastes', 'Eccl.'],
+  ['Song', 'Song of Songs', 'S.S.'],
+  ['Isa', 'Isaiah', 'Isa.'],
+  ['Jer', 'Jeremiah', 'Jer.'],
+  ['Lam', 'Lamentations', 'Lam.'],
+  ['Ezek', 'Ezekiel', 'Ezek.'],
+  ['Dan', 'Daniel', 'Dan.'],
+  ['Hos', 'Hosea', 'Hosea'],
+  ['Joel', 'Joel', 'Joel'],
+  ['Amos', 'Amos', 'Amos'],
+  ['Obad', 'Obadiah', 'Obad.'],
+  ['Jonah', 'Jonah', 'Jonah'],
+  ['Mic', 'Micah', 'Micah'],
+  ['Nah', 'Nahum', 'Nahum'],
+  ['Hab', 'Habakkuk', 'Hab.'],
+  ['Zeph', 'Zephaniah', 'Zeph.'],
+  ['Hag', 'Haggai', 'Hag.'],
+  ['Zech', 'Zechariah', 'Zech.'],
+  ['Mal', 'Malachi', 'Mal.'],
+  ['Matt', 'Matthew', 'Matt.'],
+  ['Mark', 'Mark', 'Mark'],
+  ['Luke', 'Luke', 'Luke'],
+  ['John', 'John', 'John'],
+  ['Acts', 'Acts', 'Acts'],
+  ['Rom', 'Romans', 'Rom.'],
+  ['1Cor', '1 Corinthians', '1 Cor.'],
+  ['2Cor', '2 Corinthians', '2 Cor.'],
+  ['Gal', 'Galatians', 'Gal.'],
+  ['Eph', 'Ephesians', 'Eph.'],
+  ['Phil', 'Philippians', 'Phil.'],
+  ['Col', 'Colossians', 'Col.'],
+  ['1Thess', '1 Thessalonians', '1 Thes.'],
+  ['2Thess', '2 Thessalonians', '2 Thes.'],
+  ['1Tim', '1 Timothy', '1 Tim.'],
+  ['2Tim', '2 Timothy', '2 Tim.'],
+  ['Titus', 'Titus', 'Titus'],
+  ['Phlm', 'Philemon', 'Philem.'],
+  ['Heb', 'Hebrews', 'Heb.'],
+  ['Jas', 'James', 'James'],
+  ['1Pet', '1 Peter', '1 Pet.'],
+  ['2Pet', '2 Peter', '2 Pet.'],
+  ['1John', '1 John', '1 John'],
+  ['2John', '2 John', '2 John'],
+  ['3John', '3 John', '3 John'],
+  ['Jude', 'Jude', 'Jude'],
+  ['Rev', 'Revelation', 'Rev.']
+];
+
+/* ---------- 語言：前端依使用者切換（RT_LANG = 'en'），後端一律中文 ---------- */
+var RT_LANG = 'zh';
+function rtL(zh, en) { return RT_LANG === 'en' ? en : zh; }
+function bookShort(i) { return RT_LANG === 'en' ? BOOKS_EN[i][2] : BOOKS[i][1]; }
+function bookFull(i) { return RT_LANG === 'en' ? BOOKS_EN[i][1] : BOOKS[i][0]; }
+/** 原文聖經網頁的經文連結 */
+function bibleLink(b, c) { return 'https://interlinear-bible-bcq.pages.dev/#' + BOOKS_EN[b][0] + '.' + c; }
 
 /* ---------- 日期（一律用 yyyy-MM-dd 字串，避免時區問題） ---------- */
 function rtD(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; }
@@ -29,8 +106,8 @@ function rtAdd(s, n) { var d = rtD(s); d.setUTCDate(d.getUTCDate() + n); return 
 function rtDiff(a, b) { return Math.round((rtD(b) - rtD(a)) / 864e5); }
 function rtWd(s) { return rtD(s).getUTCDay(); }
 function rtMd(s) { var d = rtD(s); return d ? (d.getUTCMonth() + 1) + '/' + d.getUTCDate() : ''; }
-var RT_WD = '日一二三四五六';
-function rtWdName(s) { return RT_WD.charAt(rtWd(s)); }
+var RT_WD = '日一二三四五六', RT_WD_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function rtWdName(s) { return RT_LANG === 'en' ? RT_WD_EN[rtWd(s)] : RT_WD.charAt(rtWd(s)); }
 
 /* ---------- 讀的單位：聖經一章、書報一篇、自訂一天 ---------- */
 /** 聖經範圍 ranges: [{ from:[書, 章], to:[書, 章] }]（書從 0 開始，章從 1 開始） */
@@ -53,23 +130,23 @@ function rangeLabel(r) {
   if (!r || !r.from || !r.to) return '';
   var b = +r.from[0], c = +r.from[1], b2 = +r.to[0], c2 = +r.to[1];
   if (b === b2) {
-    if (c === 1 && c2 === BOOKS[b][2]) return BOOKS[b][0];
-    return BOOKS[b][1] + ' ' + (c === c2 ? c : c + '–' + c2);
+    if (c === 1 && c2 === BOOKS[b][2]) return bookFull(b);
+    return bookShort(b) + ' ' + (c === c2 ? c : c + '–' + c2);
   }
   var whole = c === 1 && c2 === BOOKS[b2][2];
-  if (whole) return BOOKS[b][1] + '～' + BOOKS[b2][1];
-  return BOOKS[b][1] + ' ' + c + '～' + BOOKS[b2][1] + ' ' + c2;
+  if (whole) return bookShort(b) + rtL('～', ' – ') + bookShort(b2);
+  return bookShort(b) + ' ' + c + rtL('～', ' – ') + bookShort(b2) + ' ' + c2;
 }
 function planScope(plan) {
   var cfg = plan.cfg || {};
-  if (plan.kind === 'bible') return (cfg.ranges || []).map(rangeLabel).join('、');
-  if (plan.kind === 'book') return cfg.book || (cfg.items || []).length + ' 篇';
-  return (cfg.days || []).length + ' 天的內容';
+  if (plan.kind === 'bible') return (cfg.ranges || []).map(rangeLabel).join(rtL('、', '; '));
+  if (plan.kind === 'book') return cfg.book || (cfg.items || []).length + rtL(' 篇', ' readings');
+  return (cfg.days || []).length + rtL(' 天的內容', ' days of readings');
 }
 function unitList(plan) {
   var cfg = plan.cfg || {};
   if (plan.kind === 'bible') return bibleUnits(cfg.ranges);
-  if (plan.kind === 'book') return (cfg.items || []).map(function (it, i) { return { i: i, t: it.t || ('第 ' + (i + 1) + ' 篇'), u: it.u || '' }; });
+  if (plan.kind === 'book') return (cfg.items || []).map(function (it, i) { return { i: i, t: it.t || rtL('第 ' + (i + 1) + ' 篇', 'Reading ' + (i + 1)), u: it.u || '' }; });
   return (cfg.days || []).map(function (t, i) { return { i: i, t: String(t || '') }; });
 }
 function passesOf(plan) { return plan.kind === 'custom' ? 1 : Math.max(1, Math.min(100, +((plan.cfg || {}).passes) || 1)); }
@@ -96,10 +173,10 @@ function sliceLabel(kind, units) {
       if (cur && cur.b === u.b && u.c === cur.e + 1) cur.e = u.c;
       else { cur = { b: u.b, s: u.c, e: u.c }; parts.push(cur); }
     });
-    return parts.map(function (p) { return BOOKS[p.b][1] + ' ' + (p.s === p.e ? p.s : p.s + '-' + p.e); }).join('、');
+    return parts.map(function (p) { return bookShort(p.b) + ' ' + (p.s === p.e ? p.s : p.s + '-' + p.e); }).join(rtL('、', '; '));
   }
   var t = units.map(function (u) { return u.t; });
-  return t.length > 3 ? t.slice(0, 2).join('、') + ' 等 ' + t.length + ' 篇' : t.join('、');
+  return t.length > 3 ? t.slice(0, 2).join(rtL('、', '; ')) + rtL(' 等 ' + t.length + ' 篇', ' and ' + (t.length - 2) + ' more') : t.join(rtL('、', '; '));
 }
 
 /**
@@ -151,14 +228,15 @@ function buildSchedule(plan) {
     out.push({
       i: out.length, date: dates[i], label: sliceLabel(kind, sl), pass: sl[0].p, pass2: sl[sl.length - 1].p,
       n: x.n || sl.length,
-      links: kind === 'book' ? sl.filter(function (u) { return u.u; }).map(function (u) { return { t: u.t, u: u.u }; }) : []
+      links: kind === 'book' ? sl.filter(function (u) { return u.u; }).map(function (u) { return { t: u.t, u: u.u }; }) : [],
+      bc: kind === 'bible' ? sl.slice(0, 40).map(function (u) { return [u.b, u.c]; }) : []
     });
   });
   return out;
 }
 function passLabel(day, plan) {
   if (!day || passesOf(plan) <= 1) return '';
-  return day.pass === day.pass2 ? '第 ' + day.pass + ' 遍' : '第 ' + day.pass + '–' + day.pass2 + ' 遍';
+  return day.pass === day.pass2 ? rtL('第 ' + day.pass + ' 遍', 'Pass ' + day.pass) : rtL('第 ' + day.pass + '–' + day.pass2 + ' 遍', 'Passes ' + day.pass + '–' + day.pass2);
 }
 function scheduleEnd(sched, plan) { return sched.length ? sched[sched.length - 1].date : plan.end || plan.start; }
 
@@ -195,12 +273,12 @@ function personalStats(plan, sched, checks, uid, today) {
   var passes = perPass ? Math.min(P, Math.floor((doneUnits + 1e-6) / perPass)) : 0;
   var pct = total ? Math.round(doneUnits / total * 100) : 0;
   var badges = [
-    { icon: '🌱', name: '第一次打卡', got: done >= 1 },
-    { icon: '🔥', name: '連續 7 天', got: best >= 7 },
-    { icon: '⭐', name: '連續 21 天', got: best >= 21 },
-    { icon: '📖', name: P > 1 ? '讀完第 1 遍' : '讀完一半', got: P > 1 ? passes >= 1 : pct >= 50 },
-    { icon: '🏔️', name: P > 1 ? '讀完一半遍數' : '讀完 80%', got: P > 1 ? passes >= Math.ceil(P / 2) : pct >= 80 },
-    { icon: '🏆', name: '全部讀完', got: done >= sched.length && sched.length > 0 }
+    { icon: '🌱', name: rtL('第一次打卡', 'First check-in'), got: done >= 1 },
+    { icon: '🔥', name: rtL('連續 7 天', '7-day streak'), got: best >= 7 },
+    { icon: '⭐', name: rtL('連續 21 天', '21-day streak'), got: best >= 21 },
+    { icon: '📖', name: P > 1 ? rtL('讀完第 1 遍', 'First pass done') : rtL('讀完一半', 'Halfway'), got: P > 1 ? passes >= 1 : pct >= 50 },
+    { icon: '🏔️', name: P > 1 ? rtL('讀完一半遍數', 'Half the passes') : rtL('讀完 80%', '80% done'), got: P > 1 ? passes >= Math.ceil(P / 2) : pct >= 80 },
+    { icon: '🏆', name: rtL('全部讀完', 'All finished'), got: done >= sched.length && sched.length > 0 }
   ];
   return { todayDay: todayDay, todayDone: !!(todayDay && mine[todayDay.date]), done: done, days: sched.length, streak: streak, best: best, passes: passes, passTotal: P, pct: pct, missed: missed, badges: badges };
 }
@@ -279,6 +357,12 @@ function bookIndexOfName(name) {
   if (name in alias) return alias[name];
   for (var i = 0; i < BOOKS.length; i++) if (BOOKS[i][0] === name || BOOKS[i][1] === name) return i;
   for (var j = 0; j < BOOKS.length; j++) if (BOOKS[j][0].replace(/[書記篇言歌音傳]$/, '') === name) return j;
+  var low = name.toLowerCase().replace(/\./g, '');
+  for (var k = 0; k < BOOKS_EN.length; k++) {
+    var e = BOOKS_EN[k];
+    if (e[0].toLowerCase() === low || e[1].toLowerCase().replace(/\s/g, '') === low || e[2].toLowerCase().replace(/[\s.]/g, '') === low) return k;
+  }
+  if (low === 'psalm' || low === 'ps') return 18;
   return -1;
 }
 var RT_NUM = '(\\d+|[一二三四五六七八九十百兩〇零]+)';
@@ -293,12 +377,14 @@ function findBibleRanges(text) {
   specials.forEach(function (sp) { if (sp[0].test(t)) { sp[1].forEach(function (r) { out.push({ from: [r[0], r[1]], to: [r[2], r[3]] }); }); t = t.replace(sp[0], ' '); } });
   var names = [];
   BOOKS.forEach(function (b, i) { names.push([b[0], i, true]); if (b[1].length >= 2) names.push([b[1], i, true]); else names.push([b[1], i, false]); });
+  var amb = ['Job', 'Mark', 'Luke', 'John', 'Acts', 'Amos', 'Jude', 'Ruth', 'Joel', 'James', 'Titus', 'Numbers', 'Judges', 'Ezra', 'Daniel', 'Micah', 'Jonah', 'Hosea', 'Nahum', 'Esther'];
+  BOOKS_EN.forEach(function (e, i) { names.push([e[1], i, amb.indexOf(e[1]) < 0]); if (e[2] !== e[1]) names.push([e[2], i, false]); });
   names.sort(function (a, b) { return b[0].length - a[0].length; });
-  var alt = names.map(function (n) { return n[0]; }).join('|');
-  var re = new RegExp('(' + alt + ')\\s*(?:第\\s*)?' + RT_NUM + '?\\s*(?:章)?(?:\\s*[-–—～~至到]\\s*(' + alt + ')?\\s*(?:第\\s*)?' + RT_NUM + '?\\s*章?)?', 'g');
+  var alt = names.map(function (n) { return n[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|');
+  var re = new RegExp('(?<![A-Za-z])(' + alt + ')\\s*(?:第\\s*)?' + RT_NUM + '?\\s*(?:章)?(?:\\s*[-–—～~至到]\\s*(' + alt + ')?\\s*(?:第\\s*)?' + RT_NUM + '?\\s*章?)?(?![A-Za-z])', 'gi');
   var m;
   while ((m = re.exec(t))) {
-    var n1 = names.filter(function (n) { return n[0] === m[1]; })[0], b1 = n1[1];
+    var n1 = names.filter(function (n) { return n[0].toLowerCase() === m[1].toLowerCase(); })[0], b1 = n1[1];
     if (!n1[2] && !m[2]) continue; // 一個字的簡稱沒接數字：不算
     var c1 = m[2] ? cnToNum(m[2]) : 1, b2 = m[3] ? bookIndexOfName(m[3]) : b1, c2;
     if (m[4]) c2 = cnToNum(m[4]); else if (m[3]) c2 = BOOKS[b2][2]; else c2 = m[2] ? c1 : BOOKS[b1][2];
@@ -324,11 +410,15 @@ function findDates(text, today) {
 function parsePlanText(text, today) {
   var t = String(text || ''), d = { cfg: {} };
   // 先拿掉時間和日期，免得「約 3-5 分鐘」被當成約翰福音 3-5 章
-  var clean = t.replace(/(?:每天|每日)?\s*(?:約|大約)?\s*\d+\s*(?:[-–~～至]\s*\d+\s*)?分鐘/g, ' ').replace(/(?:\d{4}\s*[\/.年-]\s*)?\d{1,2}\s*[\/.月]\s*\d{1,2}\s*(?:日|號)?/g, ' ');
+  var clean = t.replace(/(?:每天|每日)?\s*(?:約|大約)?\s*\d+\s*(?:[-–~～至]\s*\d+\s*)?(?:分鐘|min(?:ute)?s?\b)/gi, ' ').replace(/\d+\s*(?:chapters?|readings?|messages?)\s*(?:a|per|each)\s*day/gi, ' ').replace(/(?:\d{4}\s*[\/.年-]\s*)?\d{1,2}\s*[\/.月]\s*\d{1,2}\s*(?:日|號)?/g, ' ');
   var ranges = findBibleRanges(clean);
   if (ranges.length) { d.kind = 'bible'; d.cfg.ranges = ranges; }
-  var pm = new RegExp(RT_NUM + '\\s*[遍次]').exec(t); if (pm) { var p = cnToNum(pm[1]); if (p >= 1 && p <= 100) d.cfg.passes = p; }
+  var pm = new RegExp(RT_NUM + '\\s*[遍次]').exec(t) || /(\d+)\s*(?:times|passes)\b/i.exec(t);
+  if (pm) { var p = cnToNum(pm[1]); if (p >= 1 && p <= 100) d.cfg.passes = p; }
+  else if (/\b(twice)\b/i.test(t)) d.cfg.passes = 2;
   var per = new RegExp('每(?:天|日)\\s*(?:讀)?\\s*' + RT_NUM + '\\s*([章篇])').exec(t);
+  var perEn = /(\d+)\s*(chapters?|readings?|messages?)\s*(?:a|per|each)\s*day/i.exec(t);
+  if (!per && perEn) per = [perEn[0], perEn[1], /^ch/i.test(perEn[2]) ? '章' : '篇'];
   if (per) { d.cfg.pace = 'perDay'; d.cfg.perDay = cnToNum(per[1]) || 1; if (per[2] === '篇' && !ranges.length) d.kind = 'book'; }
   var ds = findDates(t, today);
   if (ds[0]) d.start = ds[0];
@@ -336,7 +426,10 @@ function parsePlanText(text, today) {
   var rest = [], wd = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
   var rr = /(主日|週[日一二三四五六]|星期[日天一二三四五六]|禮拜[日天一二三四五六])\s*(?:休息|不讀|停)/g, mm;
   while ((mm = rr.exec(t))) rest.push(mm[1] === '主日' ? 0 : wd[mm[1].slice(-1)]);
+  if (/(?:rest|no reading|off)\s+on\s+(?:the\s+)?(?:sundays?|lord'?s\s*days?)/i.test(t)) rest.push(0);
+  if (/(?:rest|no reading|off)\s+on\s+saturdays?/i.test(t)) rest.push(6);
   if (rest.length) d.cfg.rest = rest;
   var mn = /(?:每天|每日)?\s*(?:約|大約)?\s*(\d+\s*(?:[-–~～至]\s*\d+\s*)?分鐘)/.exec(t); if (mn) d.minutes = mn[1].replace(/\s/g, '').replace(/[-~～至]/, '–');
+  var mnEn = /(\d+\s*(?:[-–~]\s*\d+\s*)?)(?:min(?:ute)?s?)\b/i.exec(t); if (!mn && mnEn) d.minutes = mnEn[1].replace(/\s/g, '').replace(/[-~]/, '–') + ' min';
   return d;
 }

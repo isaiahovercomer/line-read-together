@@ -22,6 +22,83 @@ var BOOKS = [
   ['猶大書', '猶', 1], ['啟示錄', '啟', 22]
 ];
 var NT_START = 39;
+/** 英文：[OSIS 代碼（原文聖經網頁用）, 全名, 恢復本英文簡稱] */
+var BOOKS_EN = [
+  ['Gen', 'Genesis', 'Gen.'],
+  ['Exod', 'Exodus', 'Exo.'],
+  ['Lev', 'Leviticus', 'Lev.'],
+  ['Num', 'Numbers', 'Num.'],
+  ['Deut', 'Deuteronomy', 'Deut.'],
+  ['Josh', 'Joshua', 'Josh.'],
+  ['Judg', 'Judges', 'Judg.'],
+  ['Ruth', 'Ruth', 'Ruth'],
+  ['1Sam', '1 Samuel', '1 Sam.'],
+  ['2Sam', '2 Samuel', '2 Sam.'],
+  ['1Kgs', '1 Kings', '1 Kings'],
+  ['2Kgs', '2 Kings', '2 Kings'],
+  ['1Chr', '1 Chronicles', '1 Chron.'],
+  ['2Chr', '2 Chronicles', '2 Chron.'],
+  ['Ezra', 'Ezra', 'Ezra'],
+  ['Neh', 'Nehemiah', 'Neh.'],
+  ['Esth', 'Esther', 'Esth.'],
+  ['Job', 'Job', 'Job'],
+  ['Ps', 'Psalms', 'Psa.'],
+  ['Prov', 'Proverbs', 'Prov.'],
+  ['Eccl', 'Ecclesiastes', 'Eccl.'],
+  ['Song', 'Song of Songs', 'S.S.'],
+  ['Isa', 'Isaiah', 'Isa.'],
+  ['Jer', 'Jeremiah', 'Jer.'],
+  ['Lam', 'Lamentations', 'Lam.'],
+  ['Ezek', 'Ezekiel', 'Ezek.'],
+  ['Dan', 'Daniel', 'Dan.'],
+  ['Hos', 'Hosea', 'Hosea'],
+  ['Joel', 'Joel', 'Joel'],
+  ['Amos', 'Amos', 'Amos'],
+  ['Obad', 'Obadiah', 'Obad.'],
+  ['Jonah', 'Jonah', 'Jonah'],
+  ['Mic', 'Micah', 'Micah'],
+  ['Nah', 'Nahum', 'Nahum'],
+  ['Hab', 'Habakkuk', 'Hab.'],
+  ['Zeph', 'Zephaniah', 'Zeph.'],
+  ['Hag', 'Haggai', 'Hag.'],
+  ['Zech', 'Zechariah', 'Zech.'],
+  ['Mal', 'Malachi', 'Mal.'],
+  ['Matt', 'Matthew', 'Matt.'],
+  ['Mark', 'Mark', 'Mark'],
+  ['Luke', 'Luke', 'Luke'],
+  ['John', 'John', 'John'],
+  ['Acts', 'Acts', 'Acts'],
+  ['Rom', 'Romans', 'Rom.'],
+  ['1Cor', '1 Corinthians', '1 Cor.'],
+  ['2Cor', '2 Corinthians', '2 Cor.'],
+  ['Gal', 'Galatians', 'Gal.'],
+  ['Eph', 'Ephesians', 'Eph.'],
+  ['Phil', 'Philippians', 'Phil.'],
+  ['Col', 'Colossians', 'Col.'],
+  ['1Thess', '1 Thessalonians', '1 Thes.'],
+  ['2Thess', '2 Thessalonians', '2 Thes.'],
+  ['1Tim', '1 Timothy', '1 Tim.'],
+  ['2Tim', '2 Timothy', '2 Tim.'],
+  ['Titus', 'Titus', 'Titus'],
+  ['Phlm', 'Philemon', 'Philem.'],
+  ['Heb', 'Hebrews', 'Heb.'],
+  ['Jas', 'James', 'James'],
+  ['1Pet', '1 Peter', '1 Pet.'],
+  ['2Pet', '2 Peter', '2 Pet.'],
+  ['1John', '1 John', '1 John'],
+  ['2John', '2 John', '2 John'],
+  ['3John', '3 John', '3 John'],
+  ['Jude', 'Jude', 'Jude'],
+  ['Rev', 'Revelation', 'Rev.']
+];
+
+/* ---------- 語言：前端依使用者切換（RT_LANG = 'en'），後端一律中文 ---------- */
+var RT_LANG = 'zh';
+function rtL(zh, en) { return RT_LANG === 'en' ? en : zh; }
+function bookShort(i) { return RT_LANG === 'en' ? BOOKS_EN[i][2] : BOOKS[i][1]; }
+function bookFull(i) { return RT_LANG === 'en' ? BOOKS_EN[i][1] : BOOKS[i][0]; }
+/** 原文聖經網頁的經文連結 */
+function bibleLink(b, c) { return 'https://interlinear-bible-bcq.pages.dev/#' + BOOKS_EN[b][0] + '.' + c; }
 
 /* ---------- 日期（一律用 yyyy-MM-dd 字串，避免時區問題） ---------- */
 function rtD(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; }
@@ -30,8 +107,8 @@ function rtAdd(s, n) { var d = rtD(s); d.setUTCDate(d.getUTCDate() + n); return 
 function rtDiff(a, b) { return Math.round((rtD(b) - rtD(a)) / 864e5); }
 function rtWd(s) { return rtD(s).getUTCDay(); }
 function rtMd(s) { var d = rtD(s); return d ? (d.getUTCMonth() + 1) + '/' + d.getUTCDate() : ''; }
-var RT_WD = '日一二三四五六';
-function rtWdName(s) { return RT_WD.charAt(rtWd(s)); }
+var RT_WD = '日一二三四五六', RT_WD_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function rtWdName(s) { return RT_LANG === 'en' ? RT_WD_EN[rtWd(s)] : RT_WD.charAt(rtWd(s)); }
 
 /* ---------- 讀的單位：聖經一章、書報一篇、自訂一天 ---------- */
 /** 聖經範圍 ranges: [{ from:[書, 章], to:[書, 章] }]（書從 0 開始，章從 1 開始） */
@@ -54,23 +131,23 @@ function rangeLabel(r) {
   if (!r || !r.from || !r.to) return '';
   var b = +r.from[0], c = +r.from[1], b2 = +r.to[0], c2 = +r.to[1];
   if (b === b2) {
-    if (c === 1 && c2 === BOOKS[b][2]) return BOOKS[b][0];
-    return BOOKS[b][1] + ' ' + (c === c2 ? c : c + '–' + c2);
+    if (c === 1 && c2 === BOOKS[b][2]) return bookFull(b);
+    return bookShort(b) + ' ' + (c === c2 ? c : c + '–' + c2);
   }
   var whole = c === 1 && c2 === BOOKS[b2][2];
-  if (whole) return BOOKS[b][1] + '～' + BOOKS[b2][1];
-  return BOOKS[b][1] + ' ' + c + '～' + BOOKS[b2][1] + ' ' + c2;
+  if (whole) return bookShort(b) + rtL('～', ' – ') + bookShort(b2);
+  return bookShort(b) + ' ' + c + rtL('～', ' – ') + bookShort(b2) + ' ' + c2;
 }
 function planScope(plan) {
   var cfg = plan.cfg || {};
-  if (plan.kind === 'bible') return (cfg.ranges || []).map(rangeLabel).join('、');
-  if (plan.kind === 'book') return cfg.book || (cfg.items || []).length + ' 篇';
-  return (cfg.days || []).length + ' 天的內容';
+  if (plan.kind === 'bible') return (cfg.ranges || []).map(rangeLabel).join(rtL('、', '; '));
+  if (plan.kind === 'book') return cfg.book || (cfg.items || []).length + rtL(' 篇', ' readings');
+  return (cfg.days || []).length + rtL(' 天的內容', ' days of readings');
 }
 function unitList(plan) {
   var cfg = plan.cfg || {};
   if (plan.kind === 'bible') return bibleUnits(cfg.ranges);
-  if (plan.kind === 'book') return (cfg.items || []).map(function (it, i) { return { i: i, t: it.t || ('第 ' + (i + 1) + ' 篇'), u: it.u || '' }; });
+  if (plan.kind === 'book') return (cfg.items || []).map(function (it, i) { return { i: i, t: it.t || rtL('第 ' + (i + 1) + ' 篇', 'Reading ' + (i + 1)), u: it.u || '' }; });
   return (cfg.days || []).map(function (t, i) { return { i: i, t: String(t || '') }; });
 }
 function passesOf(plan) { return plan.kind === 'custom' ? 1 : Math.max(1, Math.min(100, +((plan.cfg || {}).passes) || 1)); }
@@ -97,10 +174,10 @@ function sliceLabel(kind, units) {
       if (cur && cur.b === u.b && u.c === cur.e + 1) cur.e = u.c;
       else { cur = { b: u.b, s: u.c, e: u.c }; parts.push(cur); }
     });
-    return parts.map(function (p) { return BOOKS[p.b][1] + ' ' + (p.s === p.e ? p.s : p.s + '-' + p.e); }).join('、');
+    return parts.map(function (p) { return bookShort(p.b) + ' ' + (p.s === p.e ? p.s : p.s + '-' + p.e); }).join(rtL('、', '; '));
   }
   var t = units.map(function (u) { return u.t; });
-  return t.length > 3 ? t.slice(0, 2).join('、') + ' 等 ' + t.length + ' 篇' : t.join('、');
+  return t.length > 3 ? t.slice(0, 2).join(rtL('、', '; ')) + rtL(' 等 ' + t.length + ' 篇', ' and ' + (t.length - 2) + ' more') : t.join(rtL('、', '; '));
 }
 
 /**
@@ -152,14 +229,15 @@ function buildSchedule(plan) {
     out.push({
       i: out.length, date: dates[i], label: sliceLabel(kind, sl), pass: sl[0].p, pass2: sl[sl.length - 1].p,
       n: x.n || sl.length,
-      links: kind === 'book' ? sl.filter(function (u) { return u.u; }).map(function (u) { return { t: u.t, u: u.u }; }) : []
+      links: kind === 'book' ? sl.filter(function (u) { return u.u; }).map(function (u) { return { t: u.t, u: u.u }; }) : [],
+      bc: kind === 'bible' ? sl.slice(0, 40).map(function (u) { return [u.b, u.c]; }) : []
     });
   });
   return out;
 }
 function passLabel(day, plan) {
   if (!day || passesOf(plan) <= 1) return '';
-  return day.pass === day.pass2 ? '第 ' + day.pass + ' 遍' : '第 ' + day.pass + '–' + day.pass2 + ' 遍';
+  return day.pass === day.pass2 ? rtL('第 ' + day.pass + ' 遍', 'Pass ' + day.pass) : rtL('第 ' + day.pass + '–' + day.pass2 + ' 遍', 'Passes ' + day.pass + '–' + day.pass2);
 }
 function scheduleEnd(sched, plan) { return sched.length ? sched[sched.length - 1].date : plan.end || plan.start; }
 
@@ -196,12 +274,12 @@ function personalStats(plan, sched, checks, uid, today) {
   var passes = perPass ? Math.min(P, Math.floor((doneUnits + 1e-6) / perPass)) : 0;
   var pct = total ? Math.round(doneUnits / total * 100) : 0;
   var badges = [
-    { icon: '🌱', name: '第一次打卡', got: done >= 1 },
-    { icon: '🔥', name: '連續 7 天', got: best >= 7 },
-    { icon: '⭐', name: '連續 21 天', got: best >= 21 },
-    { icon: '📖', name: P > 1 ? '讀完第 1 遍' : '讀完一半', got: P > 1 ? passes >= 1 : pct >= 50 },
-    { icon: '🏔️', name: P > 1 ? '讀完一半遍數' : '讀完 80%', got: P > 1 ? passes >= Math.ceil(P / 2) : pct >= 80 },
-    { icon: '🏆', name: '全部讀完', got: done >= sched.length && sched.length > 0 }
+    { icon: '🌱', name: rtL('第一次打卡', 'First check-in'), got: done >= 1 },
+    { icon: '🔥', name: rtL('連續 7 天', '7-day streak'), got: best >= 7 },
+    { icon: '⭐', name: rtL('連續 21 天', '21-day streak'), got: best >= 21 },
+    { icon: '📖', name: P > 1 ? rtL('讀完第 1 遍', 'First pass done') : rtL('讀完一半', 'Halfway'), got: P > 1 ? passes >= 1 : pct >= 50 },
+    { icon: '🏔️', name: P > 1 ? rtL('讀完一半遍數', 'Half the passes') : rtL('讀完 80%', '80% done'), got: P > 1 ? passes >= Math.ceil(P / 2) : pct >= 80 },
+    { icon: '🏆', name: rtL('全部讀完', 'All finished'), got: done >= sched.length && sched.length > 0 }
   ];
   return { todayDay: todayDay, todayDone: !!(todayDay && mine[todayDay.date]), done: done, days: sched.length, streak: streak, best: best, passes: passes, passTotal: P, pct: pct, missed: missed, badges: badges };
 }
@@ -280,6 +358,12 @@ function bookIndexOfName(name) {
   if (name in alias) return alias[name];
   for (var i = 0; i < BOOKS.length; i++) if (BOOKS[i][0] === name || BOOKS[i][1] === name) return i;
   for (var j = 0; j < BOOKS.length; j++) if (BOOKS[j][0].replace(/[書記篇言歌音傳]$/, '') === name) return j;
+  var low = name.toLowerCase().replace(/\./g, '');
+  for (var k = 0; k < BOOKS_EN.length; k++) {
+    var e = BOOKS_EN[k];
+    if (e[0].toLowerCase() === low || e[1].toLowerCase().replace(/\s/g, '') === low || e[2].toLowerCase().replace(/[\s.]/g, '') === low) return k;
+  }
+  if (low === 'psalm' || low === 'ps') return 18;
   return -1;
 }
 var RT_NUM = '(\\d+|[一二三四五六七八九十百兩〇零]+)';
@@ -294,12 +378,14 @@ function findBibleRanges(text) {
   specials.forEach(function (sp) { if (sp[0].test(t)) { sp[1].forEach(function (r) { out.push({ from: [r[0], r[1]], to: [r[2], r[3]] }); }); t = t.replace(sp[0], ' '); } });
   var names = [];
   BOOKS.forEach(function (b, i) { names.push([b[0], i, true]); if (b[1].length >= 2) names.push([b[1], i, true]); else names.push([b[1], i, false]); });
+  var amb = ['Job', 'Mark', 'Luke', 'John', 'Acts', 'Amos', 'Jude', 'Ruth', 'Joel', 'James', 'Titus', 'Numbers', 'Judges', 'Ezra', 'Daniel', 'Micah', 'Jonah', 'Hosea', 'Nahum', 'Esther'];
+  BOOKS_EN.forEach(function (e, i) { names.push([e[1], i, amb.indexOf(e[1]) < 0]); if (e[2] !== e[1]) names.push([e[2], i, false]); });
   names.sort(function (a, b) { return b[0].length - a[0].length; });
-  var alt = names.map(function (n) { return n[0]; }).join('|');
-  var re = new RegExp('(' + alt + ')\\s*(?:第\\s*)?' + RT_NUM + '?\\s*(?:章)?(?:\\s*[-–—～~至到]\\s*(' + alt + ')?\\s*(?:第\\s*)?' + RT_NUM + '?\\s*章?)?', 'g');
+  var alt = names.map(function (n) { return n[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|');
+  var re = new RegExp('(?<![A-Za-z])(' + alt + ')\\s*(?:第\\s*)?' + RT_NUM + '?\\s*(?:章)?(?:\\s*[-–—～~至到]\\s*(' + alt + ')?\\s*(?:第\\s*)?' + RT_NUM + '?\\s*章?)?(?![A-Za-z])', 'gi');
   var m;
   while ((m = re.exec(t))) {
-    var n1 = names.filter(function (n) { return n[0] === m[1]; })[0], b1 = n1[1];
+    var n1 = names.filter(function (n) { return n[0].toLowerCase() === m[1].toLowerCase(); })[0], b1 = n1[1];
     if (!n1[2] && !m[2]) continue; // 一個字的簡稱沒接數字：不算
     var c1 = m[2] ? cnToNum(m[2]) : 1, b2 = m[3] ? bookIndexOfName(m[3]) : b1, c2;
     if (m[4]) c2 = cnToNum(m[4]); else if (m[3]) c2 = BOOKS[b2][2]; else c2 = m[2] ? c1 : BOOKS[b1][2];
@@ -325,11 +411,15 @@ function findDates(text, today) {
 function parsePlanText(text, today) {
   var t = String(text || ''), d = { cfg: {} };
   // 先拿掉時間和日期，免得「約 3-5 分鐘」被當成約翰福音 3-5 章
-  var clean = t.replace(/(?:每天|每日)?\s*(?:約|大約)?\s*\d+\s*(?:[-–~～至]\s*\d+\s*)?分鐘/g, ' ').replace(/(?:\d{4}\s*[\/.年-]\s*)?\d{1,2}\s*[\/.月]\s*\d{1,2}\s*(?:日|號)?/g, ' ');
+  var clean = t.replace(/(?:每天|每日)?\s*(?:約|大約)?\s*\d+\s*(?:[-–~～至]\s*\d+\s*)?(?:分鐘|min(?:ute)?s?\b)/gi, ' ').replace(/\d+\s*(?:chapters?|readings?|messages?)\s*(?:a|per|each)\s*day/gi, ' ').replace(/(?:\d{4}\s*[\/.年-]\s*)?\d{1,2}\s*[\/.月]\s*\d{1,2}\s*(?:日|號)?/g, ' ');
   var ranges = findBibleRanges(clean);
   if (ranges.length) { d.kind = 'bible'; d.cfg.ranges = ranges; }
-  var pm = new RegExp(RT_NUM + '\\s*[遍次]').exec(t); if (pm) { var p = cnToNum(pm[1]); if (p >= 1 && p <= 100) d.cfg.passes = p; }
+  var pm = new RegExp(RT_NUM + '\\s*[遍次]').exec(t) || /(\d+)\s*(?:times|passes)\b/i.exec(t);
+  if (pm) { var p = cnToNum(pm[1]); if (p >= 1 && p <= 100) d.cfg.passes = p; }
+  else if (/\b(twice)\b/i.test(t)) d.cfg.passes = 2;
   var per = new RegExp('每(?:天|日)\\s*(?:讀)?\\s*' + RT_NUM + '\\s*([章篇])').exec(t);
+  var perEn = /(\d+)\s*(chapters?|readings?|messages?)\s*(?:a|per|each)\s*day/i.exec(t);
+  if (!per && perEn) per = [perEn[0], perEn[1], /^ch/i.test(perEn[2]) ? '章' : '篇'];
   if (per) { d.cfg.pace = 'perDay'; d.cfg.perDay = cnToNum(per[1]) || 1; if (per[2] === '篇' && !ranges.length) d.kind = 'book'; }
   var ds = findDates(t, today);
   if (ds[0]) d.start = ds[0];
@@ -337,8 +427,11 @@ function parsePlanText(text, today) {
   var rest = [], wd = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
   var rr = /(主日|週[日一二三四五六]|星期[日天一二三四五六]|禮拜[日天一二三四五六])\s*(?:休息|不讀|停)/g, mm;
   while ((mm = rr.exec(t))) rest.push(mm[1] === '主日' ? 0 : wd[mm[1].slice(-1)]);
+  if (/(?:rest|no reading|off)\s+on\s+(?:the\s+)?(?:sundays?|lord'?s\s*days?)/i.test(t)) rest.push(0);
+  if (/(?:rest|no reading|off)\s+on\s+saturdays?/i.test(t)) rest.push(6);
   if (rest.length) d.cfg.rest = rest;
   var mn = /(?:每天|每日)?\s*(?:約|大約)?\s*(\d+\s*(?:[-–~～至]\s*\d+\s*)?分鐘)/.exec(t); if (mn) d.minutes = mn[1].replace(/\s/g, '').replace(/[-~～至]/, '–');
+  var mnEn = /(\d+\s*(?:[-–~]\s*\d+\s*)?)(?:min(?:ute)?s?)\b/i.exec(t); if (!mn && mnEn) d.minutes = mnEn[1].replace(/\s/g, '').replace(/[-~]/, '–') + ' min';
   return d;
 }
 
@@ -398,7 +491,15 @@ async function userFromSession(env, token) {
   if (!r) throw bad('SESSION_EXPIRED');
   return { userId: r.uid, displayName: r.line_name || '' };
 }
+var ADMIN_CACHE = {};
 async function isAdmin(env, uid) {
+  var hit = ADMIN_CACHE[uid];
+  if (hit && hit.t > Date.now() - 60e3) return hit.v;
+  var v = await isAdminRaw(env, uid);
+  ADMIN_CACHE[uid] = { v: v, t: Date.now() };
+  return v;
+}
+async function isAdminRaw(env, uid) {
   var list = String(env.ADMIN_LINE_USER_IDS || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
   if (list.indexOf(uid) >= 0) return true;
   return !!(await env.DB.prepare('SELECT 1 FROM admins WHERE uid = ?').bind(uid).first());
@@ -474,15 +575,12 @@ async function updatePlan(env, id, input) {
 }
 
 /* ---------- 成員、打卡 ---------- */
-async function membersOf(env, pid) {
-  var r = await env.DB.prepare('SELECT uid, name, joined, slot FROM members WHERE plan_id = ? ORDER BY rowid').bind(pid).all();
-  return (r.results || []).map(function (m) { return { userId: m.uid, name: m.name, joined: m.joined || '', slot: m.slot == null ? '' : String(m.slot) }; });
-}
-async function checksOf(env, pid) {
-  var r = await env.DB.prepare('SELECT uid, date, at, late FROM checks WHERE plan_id = ?').bind(pid).all(), out = {};
-  (r.results || []).forEach(function (c) { (out[c.uid] = out[c.uid] || {})[c.date] = { at: c.at || '', late: !!c.late }; });
+function checkMap(rows) {
+  var out = {};
+  (rows || []).forEach(function (c) { var x = { at: c.at || '', late: !!c.late }; if (c.note) x.note = c.note; (out[c.uid] = out[c.uid] || {})[c.date] = x; });
   return out;
 }
+function memberList(rows) { return (rows || []).map(function (m) { return { userId: m.uid, name: m.name, joined: m.joined || '', slot: m.slot == null ? '' : String(m.slot) }; }); }
 async function joinPlan(env, user, plan, name, slot) {
   if (!plan.open && !(await canManage(env, user, plan))) throw bad('這個計畫已經關閉加入');
   var roster = (plan.cfg && plan.cfg.roster) || [], nm = str(name, 20), sl = '';
@@ -499,18 +597,26 @@ async function joinPlan(env, user, plan, name, slot) {
     env.DB.prepare('UPDATE people SET name = ? WHERE uid = ? AND (name IS NULL OR name = \'\')').bind(nm, user.userId),
   ]);
 }
-async function report(env, user, plan, date) {
+async function report(env, user, plan, date, req_note) {
   var today = todayStr(), d = ymdOf(date) || today;
   if (d > today) throw bad('還沒到這一天');
   if (!buildSchedule(plan).some(function (x) { return x.date === d; })) throw bad('這一天沒有安排');
   var m = await env.DB.prepare('SELECT 1 FROM members WHERE plan_id = ? AND uid = ?').bind(plan.id, user.userId).first();
   if (!m) throw bad('請先加入這個計畫');
-  await env.DB.prepare('INSERT OR IGNORE INTO checks (plan_id, uid, date, at, late) VALUES (?,?,?,?,?)').bind(plan.id, user.userId, d, stamp(), d < today ? 1 : 0).run();
+  var note = str(req_note, 100);
+  await env.DB.prepare('INSERT INTO checks (plan_id, uid, date, at, late, note) VALUES (?,?,?,?,?,?) ON CONFLICT(plan_id, uid, date) DO UPDATE SET note = CASE WHEN excluded.note != \'\' THEN excluded.note ELSE checks.note END')
+    .bind(plan.id, user.userId, d, stamp(), d < today ? 1 : 0, note).run();
 }
 
 /* ---------- 回傳給前端 ---------- */
 async function planState(env, user, plan) {
-  var members = await membersOf(env, plan.id), checks = await checksOf(env, plan.id);
+  // 一次往返拿齊：成員、打卡、我的名字
+  var rs = await env.DB.batch([
+    env.DB.prepare('SELECT uid, name, joined, slot FROM members WHERE plan_id = ? ORDER BY rowid').bind(plan.id),
+    env.DB.prepare('SELECT uid, date, at, late, note FROM checks WHERE plan_id = ?').bind(plan.id),
+    env.DB.prepare('SELECT name FROM people WHERE uid = ?').bind(user.userId),
+  ]);
+  var members = memberList(rs[0].results), checks = checkMap(rs[1].results), myName = rs[2].results && rs[2].results[0] ? rs[2].results[0].name || '' : '';
   var me = members.filter(function (m) { return m.userId === user.userId; })[0];
   var taken = members.map(function (m) { return m.slot; }).filter(function (s) { return s !== ''; });
   var usedNames = members.filter(function (m) { return m.userId !== user.userId; }).map(function (m) { return m.name; });
@@ -518,7 +624,7 @@ async function planState(env, user, plan) {
   return {
     today: todayStr(), plan: plan, checks: checks,
     members: members.map(function (m) { return { userId: m.userId, name: m.name, joined: m.joined }; }),
-    me: { userId: user.userId, lineName: user.displayName, name: me ? me.name : (await nameOf(env, user.userId) || user.displayName), joined: !!me, canManage: plan.creatorId === user.userId || admin, isAdmin: admin },
+    me: { userId: user.userId, lineName: user.displayName, name: me ? me.name : (myName || user.displayName), joined: !!me, canManage: plan.creatorId === user.userId || admin, isAdmin: admin },
     unclaimed: ((plan.cfg && plan.cfg.roster) || []).map(function (n, i) { return { slot: String(i), name: n }; }).filter(function (x) { return taken.indexOf(x.slot) < 0 && usedNames.indexOf(x.name) < 0; }),
   };
 }
@@ -528,16 +634,23 @@ function summary(user, plan, members, checks, today) {
   return {
     id: plan.id, title: plan.title, tag: plan.tag, kind: plan.kind, scope: planScope(plan), start: plan.start, end: end, theme: plan.theme, minutes: plan.minutes,
     members: members.length, joined: members.some(function (m) { return m.userId === user.userId; }), mine: plan.creatorId === user.userId,
-    today: st.todayDay ? { date: st.todayDay.date, label: st.todayDay.label, pass: passLabel(st.todayDay, plan), done: st.todayDone } : null,
-    next: next ? { date: next.date, label: next.label } : null,
+    today: st.todayDay ? { date: st.todayDay.date, label: st.todayDay.label, pass: passLabel(st.todayDay, plan), p1: st.todayDay.pass, p2: st.todayDay.pass2, bc: st.todayDay.bc, done: st.todayDone } : null,
+    next: next ? { date: next.date, label: next.label, bc: next.bc } : null,
     doneToday: b.done.length, groupStreak: b.groupStreak, streak: st.streak, pct: st.pct, passes: st.passes, passTotal: st.passTotal, missed: st.missed.length, ended: today > end,
   };
 }
 async function myPlans(env, user) {
   var today = todayStr();
-  var r = await env.DB.prepare('SELECT * FROM plans WHERE creator_id = ? OR id IN (SELECT plan_id FROM members WHERE uid = ?)').bind(user.userId, user.userId).all();
-  var plans = (r.results || []).map(rowToPlan), out = [];
-  for (var i = 0; i < plans.length; i++) out.push(summary(user, plans[i], await membersOf(env, plans[i].id), await checksOf(env, plans[i].id), today));
+  var sub = 'SELECT id FROM plans WHERE creator_id = ?1 OR id IN (SELECT plan_id FROM members WHERE uid = ?1)';
+  var rs = await env.DB.batch([
+    env.DB.prepare('SELECT * FROM plans WHERE id IN (' + sub + ')').bind(user.userId),
+    env.DB.prepare('SELECT plan_id, uid, name, joined, slot FROM members WHERE plan_id IN (' + sub + ') ORDER BY rowid').bind(user.userId),
+    env.DB.prepare('SELECT plan_id, uid, date, at, late, note FROM checks WHERE plan_id IN (' + sub + ')').bind(user.userId),
+  ]);
+  var byPlanM = {}, byPlanC = {};
+  (rs[1].results || []).forEach(function (m) { (byPlanM[m.plan_id] = byPlanM[m.plan_id] || []).push(m); });
+  (rs[2].results || []).forEach(function (c) { (byPlanC[c.plan_id] = byPlanC[c.plan_id] || []).push(c); });
+  var out = (rs[0].results || []).map(rowToPlan).map(function (p) { return summary(user, p, memberList(byPlanM[p.id]), checkMap(byPlanC[p.id]), today); });
   return out.sort(function (a, b) { return (a.ended - b.ended) || String(b.start).localeCompare(String(a.start)); });
 }
 async function allPlans(env) {
@@ -621,7 +734,7 @@ var AI_PROMPT = '你是召會「共同讀經／讀書報打卡計畫」的建立
   '欄位：title（計畫名稱，20 字內）、tag（群組或團體名稱，例：高中弟兄之家）、kind（"bible" 讀聖經、"book" 讀職事書報、"custom" 已經排好每天內容的日程表）、' +
   'ranges（聖經範圍陣列，每項 {from_book, from_chapter, to_book, to_chapter}，書卷用中文全名，例：彼得前書）、book（書報名稱）、items（書報篇目陣列 {t: 篇名, u: 網址}）、' +
   'days（custom 時每天的內容，一天一項）、passes（讀幾遍，數字）、start、end（YYYY-MM-DD）、per_day（每天固定讀幾章或幾篇，沒說就 null）、' +
-  'rest（不讀的星期幾陣列，0=主日、1=週一…6=週六）、minutes（每天大約多久，例：3–5 分鐘）、desc（一句說明）、roster（參加的人名陣列）。沒提到的欄位給 null。日期沒寫年份時，選最接近今天的那一年。';
+  'rest（不讀的星期幾陣列，0=主日、1=週一…6=週六）、minutes（每天大約多久，例：3–5 分鐘）、desc（一句說明）、roster（參加的人名陣列）。沒提到的欄位給 null。日期沒寫年份時，選最接近今天的那一年。內容可能是中文或英文；書卷名稱一律回傳中文全名，其他文字照原文的語言。';
 async function aiParse(env, req) {
   var today = todayStr(), raw = String(req.text || '').slice(0, 8000).trim(), image = String(req.image || '');
   var url = cleanUrl(req.url) || (/^https?:\/\/\S+$/.test(raw) ? cleanUrl(raw.replace(/^http:/, 'https:')) : '');
@@ -693,7 +806,7 @@ export async function onRequestPost(ctx) {
         case 'removeMember': plan = await P(); await needManage(env, user, plan);
           await env.DB.batch([env.DB.prepare('DELETE FROM members WHERE plan_id = ? AND uid = ?').bind(plan.id, String(req.userId)), env.DB.prepare('DELETE FROM checks WHERE plan_id = ? AND uid = ?').bind(plan.id, String(req.userId))]);
           out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
-        case 'report': plan = await P(); await report(env, user, plan, req.date); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
+        case 'report': plan = await P(); await report(env, user, plan, req.date, req.note); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
         case 'unreport': plan = await P(); var d = ymdOf(req.date); if (!d) throw bad('日期不對');
           await env.DB.prepare('DELETE FROM checks WHERE plan_id = ? AND uid = ? AND date = ?').bind(plan.id, user.userId, d).run(); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
         case 'aiParse': out = Object.assign({ ok: true }, await aiParse(env, req)); break;

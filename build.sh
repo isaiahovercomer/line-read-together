@@ -3,7 +3,7 @@
 cd "$(dirname "$0")"
 VER=$(sed -n 1p VERSION 2>/dev/null); VDATE=$(sed -n 2p VERSION 2>/dev/null)
 ESB=$(command -v esbuild || ls /opt/npm-tools/node_modules/.bin/esbuild 2>/dev/null || ls node_modules/.bin/esbuild 2>/dev/null)
-js() { if [ -n "$ESB" ]; then cat src/shared.js src/app.js src/demo.js | "$ESB" --loader=js --minify --charset=utf8 --target=es2017 --legal-comments=none --log-level=error; else cat src/shared.js src/app.js src/demo.js; fi; echo; echo 'boot();'; }
+js() { if [ -n "$ESB" ]; then cat src/shared.js src/app.js src/demo.js src/en.js | "$ESB" --loader=js --minify --charset=utf8 --target=es2017 --legal-comments=none --log-level=error; else cat src/shared.js src/app.js src/demo.js src/en.js; fi; echo; echo 'boot();'; }
 css() { if [ -n "$ESB" ]; then "$ESB" --loader=css --minify --charset=utf8 --log-level=error < src/style.css; else cat src/style.css; fi; }
 {
 cat <<'H'
@@ -34,7 +34,8 @@ cat <<'H'
 <script>/* 把單一計畫加到手機主畫面：換成這個計畫自己的名字和起始頁（Cloudflare Pages 版才有 app-manifest） */(function(){var q=new URLSearchParams(location.search),p=q.get('p');if(!q.has('install')||!p||!/pages\.dev$/.test(location.hostname))return;var n=(q.get('n')||'共同追求').slice(0,40);document.querySelector('link[rel=manifest]').href='app-manifest?p='+encodeURIComponent(p)+'&n='+encodeURIComponent(n);document.querySelector('meta[name=apple-mobile-web-app-title]').content=n.slice(0,12);document.title=n})()</script>
 <title>聖經書報共同追求打卡平台</title>
 <link rel="preconnect" href="https://api.line.me">
-<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<link rel="preconnect" href="https://static.line-scdn.net" crossorigin>
+<link rel="preload" href="icons/icon-192.png" as="image">
 <style>
 H
 css

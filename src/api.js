@@ -54,7 +54,15 @@ async function userFromSession(env, token) {
   if (!r) throw bad('SESSION_EXPIRED');
   return { userId: r.uid, displayName: r.line_name || '' };
 }
+var ADMIN_CACHE = {};
 async function isAdmin(env, uid) {
+  var hit = ADMIN_CACHE[uid];
+  if (hit && hit.t > Date.now() - 60e3) return hit.v;
+  var v = await isAdminRaw(env, uid);
+  ADMIN_CACHE[uid] = { v: v, t: Date.now() };
+  return v;
+}
+async function isAdminRaw(env, uid) {
   var list = String(env.ADMIN_LINE_USER_IDS || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
   if (list.indexOf(uid) >= 0) return true;
   return !!(await env.DB.prepare('SELECT 1 FROM admins WHERE uid = ?').bind(uid).first());
@@ -130,15 +138,12 @@ async function updatePlan(env, id, input) {
 }
 
 /* ---------- 成員、打卡 ---------- */
-async function membersOf(env, pid) {
-  var r = await env.DB.prepare('SELECT uid, name, joined, slot FROM members WHERE plan_id = ? ORDER BY rowid').bind(pid).all();
-  return (r.results || []).map(function (m) { return { userId: m.uid, name: m.name, joined: m.joined || '', slot: m.slot == null ? '' : String(m.slot) }; });
-}
-async function checksOf(env, pid) {
-  var r = await env.DB.prepare('SELECT uid, date, at, late FROM checks WHERE plan_id = ?').bind(pid).all(), out = {};
-  (r.results || []).forEach(function (c) { (out[c.uid] = out[c.uid] || {})[c.date] = { at: c.at || '', late: !!c.late }; });
+function checkMap(rows) {
+  var out = {};
+  (rows || []).forEach(function (c) { var x = { at: c.at || '', late: !!c.late }; if (c.note) x.note = c.note; (out[c.uid] = out[c.uid] || {})[c.date] = x; });
   return out;
 }
+function memberList(rows) { return (rows || []).map(function (m) { return { userId: m.uid, name: m.name, joined: m.joined || '', slot: m.slot == null ? '' : String(m.slot) }; }); }
 async function joinPlan(env, user, plan, name, slot) {
   if (!plan.open && !(await canManage(env, user, plan))) throw bad('這個計畫已經關閉加入');
   var roster = (plan.cfg && plan.cfg.roster) || [], nm = str(name, 20), sl = '';
@@ -155,18 +160,26 @@ async function joinPlan(env, user, plan, name, slot) {
     env.DB.prepare('UPDATE people SET name = ? WHERE uid = ? AND (name IS NULL OR name = \'\')').bind(nm, user.userId),
   ]);
 }
-async function report(env, user, plan, date) {
+async function report(env, user, plan, date, req_note) {
   var today = todayStr(), d = ymdOf(date) || today;
   if (d > today) throw bad('還沒到這一天');
   if (!buildSchedule(plan).some(function (x) { return x.date === d; })) throw bad('這一天沒有安排');
   var m = await env.DB.prepare('SELECT 1 FROM members WHERE plan_id = ? AND uid = ?').bind(plan.id, user.userId).first();
   if (!m) throw bad('請先加入這個計畫');
-  await env.DB.prepare('INSERT OR IGNORE INTO checks (plan_id, uid, date, at, late) VALUES (?,?,?,?,?)').bind(plan.id, user.userId, d, stamp(), d < today ? 1 : 0).run();
+  var note = str(req_note, 100);
+  await env.DB.prepare('INSERT INTO checks (plan_id, uid, date, at, late, note) VALUES (?,?,?,?,?,?) ON CONFLICT(plan_id, uid, date) DO UPDATE SET note = CASE WHEN excluded.note != \'\' THEN excluded.note ELSE checks.note END')
+    .bind(plan.id, user.userId, d, stamp(), d < today ? 1 : 0, note).run();
 }
 
 /* ---------- 回傳給前端 ---------- */
 async function planState(env, user, plan) {
-  var members = await membersOf(env, plan.id), checks = await checksOf(env, plan.id);
+  // 一次往返拿齊：成員、打卡、我的名字
+  var rs = await env.DB.batch([
+    env.DB.prepare('SELECT uid, name, joined, slot FROM members WHERE plan_id = ? ORDER BY rowid').bind(plan.id),
+    env.DB.prepare('SELECT uid, date, at, late, note FROM checks WHERE plan_id = ?').bind(plan.id),
+    env.DB.prepare('SELECT name FROM people WHERE uid = ?').bind(user.userId),
+  ]);
+  var members = memberList(rs[0].results), checks = checkMap(rs[1].results), myName = rs[2].results && rs[2].results[0] ? rs[2].results[0].name || '' : '';
   var me = members.filter(function (m) { return m.userId === user.userId; })[0];
   var taken = members.map(function (m) { return m.slot; }).filter(function (s) { return s !== ''; });
   var usedNames = members.filter(function (m) { return m.userId !== user.userId; }).map(function (m) { return m.name; });
@@ -174,7 +187,7 @@ async function planState(env, user, plan) {
   return {
     today: todayStr(), plan: plan, checks: checks,
     members: members.map(function (m) { return { userId: m.userId, name: m.name, joined: m.joined }; }),
-    me: { userId: user.userId, lineName: user.displayName, name: me ? me.name : (await nameOf(env, user.userId) || user.displayName), joined: !!me, canManage: plan.creatorId === user.userId || admin, isAdmin: admin },
+    me: { userId: user.userId, lineName: user.displayName, name: me ? me.name : (myName || user.displayName), joined: !!me, canManage: plan.creatorId === user.userId || admin, isAdmin: admin },
     unclaimed: ((plan.cfg && plan.cfg.roster) || []).map(function (n, i) { return { slot: String(i), name: n }; }).filter(function (x) { return taken.indexOf(x.slot) < 0 && usedNames.indexOf(x.name) < 0; }),
   };
 }
@@ -184,16 +197,23 @@ function summary(user, plan, members, checks, today) {
   return {
     id: plan.id, title: plan.title, tag: plan.tag, kind: plan.kind, scope: planScope(plan), start: plan.start, end: end, theme: plan.theme, minutes: plan.minutes,
     members: members.length, joined: members.some(function (m) { return m.userId === user.userId; }), mine: plan.creatorId === user.userId,
-    today: st.todayDay ? { date: st.todayDay.date, label: st.todayDay.label, pass: passLabel(st.todayDay, plan), done: st.todayDone } : null,
-    next: next ? { date: next.date, label: next.label } : null,
+    today: st.todayDay ? { date: st.todayDay.date, label: st.todayDay.label, pass: passLabel(st.todayDay, plan), p1: st.todayDay.pass, p2: st.todayDay.pass2, bc: st.todayDay.bc, done: st.todayDone } : null,
+    next: next ? { date: next.date, label: next.label, bc: next.bc } : null,
     doneToday: b.done.length, groupStreak: b.groupStreak, streak: st.streak, pct: st.pct, passes: st.passes, passTotal: st.passTotal, missed: st.missed.length, ended: today > end,
   };
 }
 async function myPlans(env, user) {
   var today = todayStr();
-  var r = await env.DB.prepare('SELECT * FROM plans WHERE creator_id = ? OR id IN (SELECT plan_id FROM members WHERE uid = ?)').bind(user.userId, user.userId).all();
-  var plans = (r.results || []).map(rowToPlan), out = [];
-  for (var i = 0; i < plans.length; i++) out.push(summary(user, plans[i], await membersOf(env, plans[i].id), await checksOf(env, plans[i].id), today));
+  var sub = 'SELECT id FROM plans WHERE creator_id = ?1 OR id IN (SELECT plan_id FROM members WHERE uid = ?1)';
+  var rs = await env.DB.batch([
+    env.DB.prepare('SELECT * FROM plans WHERE id IN (' + sub + ')').bind(user.userId),
+    env.DB.prepare('SELECT plan_id, uid, name, joined, slot FROM members WHERE plan_id IN (' + sub + ') ORDER BY rowid').bind(user.userId),
+    env.DB.prepare('SELECT plan_id, uid, date, at, late, note FROM checks WHERE plan_id IN (' + sub + ')').bind(user.userId),
+  ]);
+  var byPlanM = {}, byPlanC = {};
+  (rs[1].results || []).forEach(function (m) { (byPlanM[m.plan_id] = byPlanM[m.plan_id] || []).push(m); });
+  (rs[2].results || []).forEach(function (c) { (byPlanC[c.plan_id] = byPlanC[c.plan_id] || []).push(c); });
+  var out = (rs[0].results || []).map(rowToPlan).map(function (p) { return summary(user, p, memberList(byPlanM[p.id]), checkMap(byPlanC[p.id]), today); });
   return out.sort(function (a, b) { return (a.ended - b.ended) || String(b.start).localeCompare(String(a.start)); });
 }
 async function allPlans(env) {
@@ -277,7 +297,7 @@ var AI_PROMPT = '你是召會「共同讀經／讀書報打卡計畫」的建立
   '欄位：title（計畫名稱，20 字內）、tag（群組或團體名稱，例：高中弟兄之家）、kind（"bible" 讀聖經、"book" 讀職事書報、"custom" 已經排好每天內容的日程表）、' +
   'ranges（聖經範圍陣列，每項 {from_book, from_chapter, to_book, to_chapter}，書卷用中文全名，例：彼得前書）、book（書報名稱）、items（書報篇目陣列 {t: 篇名, u: 網址}）、' +
   'days（custom 時每天的內容，一天一項）、passes（讀幾遍，數字）、start、end（YYYY-MM-DD）、per_day（每天固定讀幾章或幾篇，沒說就 null）、' +
-  'rest（不讀的星期幾陣列，0=主日、1=週一…6=週六）、minutes（每天大約多久，例：3–5 分鐘）、desc（一句說明）、roster（參加的人名陣列）。沒提到的欄位給 null。日期沒寫年份時，選最接近今天的那一年。';
+  'rest（不讀的星期幾陣列，0=主日、1=週一…6=週六）、minutes（每天大約多久，例：3–5 分鐘）、desc（一句說明）、roster（參加的人名陣列）。沒提到的欄位給 null。日期沒寫年份時，選最接近今天的那一年。內容可能是中文或英文；書卷名稱一律回傳中文全名，其他文字照原文的語言。';
 async function aiParse(env, req) {
   var today = todayStr(), raw = String(req.text || '').slice(0, 8000).trim(), image = String(req.image || '');
   var url = cleanUrl(req.url) || (/^https?:\/\/\S+$/.test(raw) ? cleanUrl(raw.replace(/^http:/, 'https:')) : '');
@@ -349,7 +369,7 @@ export async function onRequestPost(ctx) {
         case 'removeMember': plan = await P(); await needManage(env, user, plan);
           await env.DB.batch([env.DB.prepare('DELETE FROM members WHERE plan_id = ? AND uid = ?').bind(plan.id, String(req.userId)), env.DB.prepare('DELETE FROM checks WHERE plan_id = ? AND uid = ?').bind(plan.id, String(req.userId))]);
           out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
-        case 'report': plan = await P(); await report(env, user, plan, req.date); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
+        case 'report': plan = await P(); await report(env, user, plan, req.date, req.note); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
         case 'unreport': plan = await P(); var d = ymdOf(req.date); if (!d) throw bad('日期不對');
           await env.DB.prepare('DELETE FROM checks WHERE plan_id = ? AND uid = ? AND date = ?').bind(plan.id, user.userId, d).run(); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
         case 'aiParse': out = Object.assign({ ok: true }, await aiParse(env, req)); break;

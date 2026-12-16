@@ -41,7 +41,7 @@ label.f .muted { font-weight:400; }
 /* 分頁 */
 .tabs { display:flex; gap:6px; margin:0 0 12px; overflow-x:auto; scrollbar-width:none; }
 .tabs::-webkit-scrollbar { display:none; }
-.tabs button { flex:1 0 auto; padding:8px 12px; border-radius:999px; background:var(--paper); border:1px solid var(--line); font-size:14px; font-weight:700; color:var(--sub); }
+.tabs button { flex:1 0 auto; padding:8px 10px; border-radius:999px; background:var(--paper); border:1px solid var(--line); font-size:14px; font-weight:700; color:var(--sub); }
 .tabs button.on { background:var(--brand); border-color:var(--brand); color:#fff; }
 
 /* 計畫列表 */
@@ -143,3 +143,16 @@ input[type=date] { min-width:0; padding:11px 8px; font-size:15px; }
 .qimg { display:flex; align-items:center; gap:10px; margin-top:8px; font-size:13px; color:var(--sub); }
 .qimg img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:1px solid var(--line); }
 .qimg button { margin-left:auto; background:none; color:var(--sub); font-size:16px; padding:4px 8px; }
+
+/* v1.3 */
+.top .lang { flex:none; min-width:44px; height:36px; padding:0 9px; border-radius:12px; background:var(--paper); border:1px solid var(--line); font-size:13px; font-weight:800; color:var(--sub); }
+.note-box { display:flex; gap:8px; margin-top:10px; }
+.note-box input { flex:1; min-width:0; padding:10px 12px; }
+.note-show { margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--soft); font-size:14.5px; }
+.board .who span:first-child { min-width:0; }
+.board .wn { display:block; color:var(--sub); font-size:12.5px; margin:1px 0 0 18px; }
+.vlink { text-decoration:none; margin-left:4px; }
+.trophy { text-align:center; border-color:var(--gold); background:linear-gradient(180deg,#FFF6E3,var(--paper)); }
+.scroll { overflow-x:auto; }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
