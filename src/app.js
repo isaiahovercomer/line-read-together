@@ -6,17 +6,19 @@ var API_URL = '/api';
 var APP_NAME = '聖經書報共同追求打卡平台';
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面 */
 var CHANGELOG = [
+  ['1.2.0', '2026/12/16', '快速建立：貼一段文字、網址或上傳圖片，AI 自動辨識範圍、日期、遍數、篇目，填好表單再自己調整'],
   ['1.1.1', '2026/12/16', '填入 LIFF ID，正式上線'],
   ['1.1.0', '2026/12/16', '放上 Cloudflare：後端改用 Cloudflare Pages Functions＋D1 資料庫（更快、不用 Apps Script）'],
   ['1.0.1', '2026/12/16', '平台改名為「聖經書報共同追求打卡平台」'],
   ['1.0.0', '2026/12/16', '第一版：建立共同追求／讀書報計畫（範圍、遍數、期間、休息日）、邀請圖卡、每日打卡與補讀、群組進度卡、本週進度表、日程、成員；可從 full-time-growing 邀請與打卡'],
 ];
 var APP_VERSION = CHANGELOG[0][0];
-var TOUR_VERSION = 1;
+var TOUR_VERSION = 2;
 var TOUR_STEPS = [
   { since: 1, ill: '📖', t: '建立一個共同追求計畫', d: '選聖經範圍（或書報篇目、自訂每天內容）、要讀幾遍、從哪天到哪天，平台自動排好每天的進度。' },
   { since: 1, ill: '💌', t: '發邀請圖卡到群組', d: '按「邀請大家一起讀」，選 LINE 群組或朋友；大家點圖卡上的「一起讀」就加入了。' },
   { since: 1, ill: '✅', t: '每天讀完按一下', d: '讀完按「我讀完了」。在群組裡打開的話，最新進度卡會發回群組，大家互相激勵。漏掉的日子可以補讀。' },
+  { since: 2, ill: '✨', t: '快速建立', d: '建立計畫時，貼一段通知文字、書報目錄網址，或上傳進度表的照片，按「自動辨識」就幫你填好範圍、日期和遍數，再自己調整。' },
   { since: 1, ill: '🔥', t: '一起看進度', d: '看今天誰讀完了、這週的打卡表、全員連續到齊天數。也可以在 full-time-growing 首頁直接打卡。' },
 ];
 
@@ -445,7 +447,13 @@ function renderEdit(plan) {
   setBrand(plan);
   if (!F || F._for !== (plan ? plan.id : 'new')) { F = editing ? formFromPlan(plan) : prefillFromUrl(); F._for = plan ? plan.id : 'new'; }
   var f = F, c = f.cfg;
-  var html = topBar({ back: true, title: editing ? '計畫設定' : '建立共同追求計畫', sub: editing ? plan.title : '' }) + '<div class="card">';
+  var html = topBar({ back: true, title: editing ? '計畫設定' : '建立共同追求計畫', sub: editing ? plan.title : '' });
+  if (!editing) html += '<div class="card quick"><h2>✨ 快速建立</h2><p class="muted small" style="margin:-4px 0 8px">貼一段文字或網址、或上傳圖片（例如進度表、通知截圖），自動辨識範圍、日期、遍數，填進下面的表單；再自己打字調整。</p>' +
+    '<textarea id="qText" rows="3" placeholder="例：高中弟兄之家，12/12 到 1/29 把彼得前後書讀十遍，每天約 3–5 分鐘&#10;或貼書報目錄網址 https://…">' + esc(F._quick || '') + '</textarea>' +
+    '<div id="qImg" class="qimg"' + (F._img ? '' : ' hidden') + '>' + (F._img ? '<img src="' + F._img + '" alt=""><span>已選圖片</span><button type="button" id="qImgX">✕</button>' : '') + '</div>' +
+    '<div class="two" style="margin-top:8px"><label class="plain qpick">📷 上傳圖片<input id="qFile" type="file" accept="image/*" hidden></label><button type="button" class="big" id="qGo" style="margin-top:9px;padding:11px;font-size:16px">自動辨識</button></div>' +
+    (F._note ? '<div class="hint">' + esc(F._note) + '</div>' : '') + '</div>';
+  html += '<div class="card">';
   html += '<label class="f">要讀什麼</label><div class="seg" id="kind">' + [['bible', '聖經'], ['book', '書報'], ['custom', '自訂每天內容']].map(function (k) { return '<button type="button" data-k="' + k[0] + '" class="' + (f.kind === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>';
   if (f.kind === 'bible') {
     html += '<label class="f">聖經範圍</label><div class="chips" style="margin-bottom:8px">' + PRESETS.map(function (p, i) { return '<button type="button" data-pre="' + i + '">' + p[0] + '</button>'; }).join('') + '</div>';
@@ -532,6 +540,24 @@ function renderEdit(plan) {
       renderEdit(plan);
     };
   });
+  if ($('qFile')) $('qFile').onchange = function () {
+    var file = this.files && this.files[0]; if (!file) return;
+    shrinkImage(file, 1280).then(function (url) { collect(); F._quick = $('qText').value; F._img = url; renderEdit(plan); }).catch(function () { toast('讀不到這張圖片'); });
+  };
+  if ($('qImgX')) $('qImgX').onclick = function () { collect(); F._quick = $('qText').value; F._img = ''; renderEdit(plan); };
+  if ($('qGo')) $('qGo').onclick = function () {
+    var text = $('qText').value.trim(), btn = this;
+    if (!text && !F._img) { toast('請貼上文字、網址，或上傳圖片'); return; }
+    collect(); F._quick = text;
+    btn.disabled = true; btn.textContent = '辨識中…';
+    api('aiParse', { text: text, image: F._img || '' }).then(function (j) {
+      var n = applyDraft(F, j.draft || {});
+      F._note = n ? '已填好 ' + n + ' 項，請確認下面的內容' + (j.note ? '（' + j.note + '）' : '') : '沒有辨識到讀經資訊' + (j.note ? '（' + j.note + '）' : '') + '，請自己填寫下面的表單';
+      renderEdit(plan);
+      var pv = $('preview'); if (pv && n) pv.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      toast(n ? '已自動填好，請確認' : '沒有辨識到讀經資訊');
+    }).catch(function (e) { btn.disabled = false; btn.textContent = '自動辨識'; toast(e.message); });
+  };
   if ($('addRange')) $('addRange').onclick = function () { collect(); var l = c.ranges[c.ranges.length - 1], b = l ? Math.min(65, l.to[0] + 1) : 0; c.ranges.push({ from: [b, 1], to: [b, BOOKS[b][2]] }); renderEdit(plan); };
   $('save').onclick = function () {
     var s = preview();
@@ -551,6 +577,34 @@ function renderEdit(plan) {
       if (ok) api('deletePlan', { planId: plan.id }).then(function () { S = null; F = null; go(''); toast('已刪除'); }).catch(function (e) { toast(e.message); });
     });
   };
+}
+
+/** 把辨識結果填進表單，回傳填了幾項 */
+function applyDraft(f, d) {
+  var n = 0, c = f.cfg, dc = d.cfg || {};
+  if (d.kind && ['bible', 'book', 'custom'].indexOf(d.kind) >= 0 && d.kind !== f.kind) { f.kind = d.kind; }
+  ['title', 'tag', 'start', 'end', 'minutes', 'desc'].forEach(function (k) { if (d[k]) { f[k] = d[k]; n++; } });
+  if (dc.ranges && dc.ranges.length) { c.ranges = dc.ranges; n++; if (!d.kind) f.kind = 'bible'; }
+  if (dc.items && dc.items.length) { c.items = dc.items; n++; if (!d.kind && !dc.ranges) f.kind = 'book'; }
+  if (dc.days && dc.days.length) { c.days = dc.days; n++; if (!d.kind) f.kind = 'custom'; }
+  ['book', 'passes', 'pace', 'perDay', 'rest', 'roster'].forEach(function (k) { if (dc[k] != null && !(Array.isArray(dc[k]) && !dc[k].length)) { c[k] = dc[k]; n++; } });
+  if (dc.pace !== 'perDay' && d.start && !d.end && f.end < f.start) f.end = rtAdd(f.start, 29);
+  if (d.end && !dc.pace) c.pace = 'period';
+  return n;
+}
+/** 圖片縮小成最長邊 max 的 JPEG（上傳辨識用） */
+function shrinkImage(file, max) {
+  return new Promise(function (res, rej) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var k = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    img.src = url;
+  });
 }
 
 /* ================= LINE 圖卡 ================= */

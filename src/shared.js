@@ -255,3 +255,88 @@ function weekGrid(plan, sched, checks, members, cursor, today) {
   var first = sched.length ? sched[0].date : today, last = sched.length ? sched[sched.length - 1].date : today;
   return { from: from, to: days[6], days: days, rows: rows, hasPrev: from > first, hasNext: days[6] < last, byDate: byDate };
 }
+
+/* ---------- 快速建立：從一段文字辨識讀經資訊（不用 AI 的部分；AI 辨識不到的也用這個補） ---------- */
+var CN_NUM = { '零': 0, '〇': 0, '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+function cnToNum(s) {
+  s = String(s || '').trim();
+  if (/^\d+$/.test(s)) return +s;
+  var n = 0, cur = 0, any = false;
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    if (ch in CN_NUM) { cur = CN_NUM[ch]; any = true; }
+    else if (ch === '十') { n += (cur || 1) * 10; cur = 0; any = true; }
+    else if (ch === '百') { n += (cur || 1) * 100; cur = 0; any = true; }
+    else return NaN;
+  }
+  return any ? n + cur : NaN;
+}
+/** 書卷名稱（全名、簡稱、常見寫法）→ 索引 */
+function bookIndexOfName(name) {
+  name = String(name || '').replace(/\s/g, '');
+  if (!name) return -1;
+  var alias = { '彼得前': 59, '彼得後': 60, '約翰一': 61, '約翰二': 62, '約翰三': 63, '約一': 61, '約二': 62, '約三': 63, '帖前': 51, '帖後': 52, '詩': 18, '詩篇': 18, '啟示': 65 };
+  if (name in alias) return alias[name];
+  for (var i = 0; i < BOOKS.length; i++) if (BOOKS[i][0] === name || BOOKS[i][1] === name) return i;
+  for (var j = 0; j < BOOKS.length; j++) if (BOOKS[j][0].replace(/[書記篇言歌音傳]$/, '') === name) return j;
+  return -1;
+}
+var RT_NUM = '(\\d+|[一二三四五六七八九十百兩〇零]+)';
+/** 找出文字裡的聖經範圍：全名任何地方都算；一個字的簡稱要接著數字才算（避免「書報」「可以」被當成書卷） */
+function findBibleRanges(text) {
+  var t = String(text || '').replace(/[：:]\s*\d+/g, ''), out = [];
+  var specials = [
+    [/彼得前後書|彼前後/, [[59, 1, 60, 3]]], [/約翰[一二三壹貳參]{2,3}書|約翰書信/, [[61, 1, 63, 1]]], [/帖撒羅尼迦前後書|帖前後/, [[51, 1, 52, 3]]],
+    [/提摩太前後書|提前後/, [[53, 1, 54, 4]]], [/哥林多前後書|林前後/, [[45, 1, 46, 13]]], [/撒母耳記上下/, [[8, 1, 9, 24]]], [/列王紀上下/, [[10, 1, 11, 25]]], [/歷代志上下/, [[12, 1, 13, 36]]],
+    [/四福音/, [[39, 1, 42, 21]]], [/保羅書信/, [[44, 1, 56, 1]]], [/全本聖經|整本聖經|全聖經/, [[0, 1, 65, 22]]], [/(?:^|[^約])新約(?!聖經的)/, [[39, 1, 65, 22]]], [/舊約/, [[0, 1, 38, 4]]],
+  ];
+  specials.forEach(function (sp) { if (sp[0].test(t)) { sp[1].forEach(function (r) { out.push({ from: [r[0], r[1]], to: [r[2], r[3]] }); }); t = t.replace(sp[0], ' '); } });
+  var names = [];
+  BOOKS.forEach(function (b, i) { names.push([b[0], i, true]); if (b[1].length >= 2) names.push([b[1], i, true]); else names.push([b[1], i, false]); });
+  names.sort(function (a, b) { return b[0].length - a[0].length; });
+  var alt = names.map(function (n) { return n[0]; }).join('|');
+  var re = new RegExp('(' + alt + ')\\s*(?:第\\s*)?' + RT_NUM + '?\\s*(?:章)?(?:\\s*[-–—～~至到]\\s*(' + alt + ')?\\s*(?:第\\s*)?' + RT_NUM + '?\\s*章?)?', 'g');
+  var m;
+  while ((m = re.exec(t))) {
+    var n1 = names.filter(function (n) { return n[0] === m[1]; })[0], b1 = n1[1];
+    if (!n1[2] && !m[2]) continue; // 一個字的簡稱沒接數字：不算
+    var c1 = m[2] ? cnToNum(m[2]) : 1, b2 = m[3] ? bookIndexOfName(m[3]) : b1, c2;
+    if (m[4]) c2 = cnToNum(m[4]); else if (m[3]) c2 = BOOKS[b2][2]; else c2 = m[2] ? c1 : BOOKS[b1][2];
+    if (!(c1 >= 1)) c1 = 1; if (!(c2 >= 1)) c2 = BOOKS[b2][2];
+    out.push({ from: [b1, Math.min(c1, BOOKS[b1][2])], to: [b2, Math.min(c2, BOOKS[b2][2])] });
+  }
+  return out;
+}
+/** 日期：12/12、12月12日、2027/1/29；沒寫年份就用最接近今天的那一年 */
+function findDates(text, today) {
+  var out = [], re = /(?:(\d{4})\s*[\/.年-]\s*)?(\d{1,2})\s*[\/.月]\s*(\d{1,2})\s*(?:日|號)?/g, m, y0 = +today.slice(0, 4);
+  while ((m = re.exec(String(text || '')))) {
+    var mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+    var y = m[1] ? +m[1] : y0, s = y + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d;
+    if (!m[1] && rtDiff(today, s) < -180) s = (y + 1) + s.slice(4);
+    if (out.length && !m[1] && s < out[out.length - 1]) s = (+s.slice(0, 4) + 1) + s.slice(4);
+    out.push(s);
+  }
+  return out;
+}
+/** 回傳表單用的草稿（只放辨識到的欄位） */
+function parsePlanText(text, today) {
+  var t = String(text || ''), d = { cfg: {} };
+  // 先拿掉時間和日期，免得「約 3-5 分鐘」被當成約翰福音 3-5 章
+  var clean = t.replace(/(?:每天|每日)?\s*(?:約|大約)?\s*\d+\s*(?:[-–~～至]\s*\d+\s*)?分鐘/g, ' ').replace(/(?:\d{4}\s*[\/.年-]\s*)?\d{1,2}\s*[\/.月]\s*\d{1,2}\s*(?:日|號)?/g, ' ');
+  var ranges = findBibleRanges(clean);
+  if (ranges.length) { d.kind = 'bible'; d.cfg.ranges = ranges; }
+  var pm = new RegExp(RT_NUM + '\\s*[遍次]').exec(t); if (pm) { var p = cnToNum(pm[1]); if (p >= 1 && p <= 100) d.cfg.passes = p; }
+  var per = new RegExp('每(?:天|日)\\s*(?:讀)?\\s*' + RT_NUM + '\\s*([章篇])').exec(t);
+  if (per) { d.cfg.pace = 'perDay'; d.cfg.perDay = cnToNum(per[1]) || 1; if (per[2] === '篇' && !ranges.length) d.kind = 'book'; }
+  var ds = findDates(t, today);
+  if (ds[0]) d.start = ds[0];
+  if (ds[1]) d.end = ds[1];
+  var rest = [], wd = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
+  var rr = /(主日|週[日一二三四五六]|星期[日天一二三四五六]|禮拜[日天一二三四五六])\s*(?:休息|不讀|停)/g, mm;
+  while ((mm = rr.exec(t))) rest.push(mm[1] === '主日' ? 0 : wd[mm[1].slice(-1)]);
+  if (rest.length) d.cfg.rest = rest;
+  var mn = /(?:每天|每日)?\s*(?:約|大約)?\s*(\d+\s*(?:[-–~～至]\s*\d+\s*)?分鐘)/.exec(t); if (mn) d.minutes = mn[1].replace(/\s/g, '').replace(/[-~～至]/, '–');
+  return d;
+}

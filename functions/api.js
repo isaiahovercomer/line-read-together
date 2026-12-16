@@ -257,9 +257,95 @@ function weekGrid(plan, sched, checks, members, cursor, today) {
   return { from: from, to: days[6], days: days, rows: rows, hasPrev: from > first, hasNext: days[6] < last, byDate: byDate };
 }
 
+/* ---------- 快速建立：從一段文字辨識讀經資訊（不用 AI 的部分；AI 辨識不到的也用這個補） ---------- */
+var CN_NUM = { '零': 0, '〇': 0, '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+function cnToNum(s) {
+  s = String(s || '').trim();
+  if (/^\d+$/.test(s)) return +s;
+  var n = 0, cur = 0, any = false;
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    if (ch in CN_NUM) { cur = CN_NUM[ch]; any = true; }
+    else if (ch === '十') { n += (cur || 1) * 10; cur = 0; any = true; }
+    else if (ch === '百') { n += (cur || 1) * 100; cur = 0; any = true; }
+    else return NaN;
+  }
+  return any ? n + cur : NaN;
+}
+/** 書卷名稱（全名、簡稱、常見寫法）→ 索引 */
+function bookIndexOfName(name) {
+  name = String(name || '').replace(/\s/g, '');
+  if (!name) return -1;
+  var alias = { '彼得前': 59, '彼得後': 60, '約翰一': 61, '約翰二': 62, '約翰三': 63, '約一': 61, '約二': 62, '約三': 63, '帖前': 51, '帖後': 52, '詩': 18, '詩篇': 18, '啟示': 65 };
+  if (name in alias) return alias[name];
+  for (var i = 0; i < BOOKS.length; i++) if (BOOKS[i][0] === name || BOOKS[i][1] === name) return i;
+  for (var j = 0; j < BOOKS.length; j++) if (BOOKS[j][0].replace(/[書記篇言歌音傳]$/, '') === name) return j;
+  return -1;
+}
+var RT_NUM = '(\\d+|[一二三四五六七八九十百兩〇零]+)';
+/** 找出文字裡的聖經範圍：全名任何地方都算；一個字的簡稱要接著數字才算（避免「書報」「可以」被當成書卷） */
+function findBibleRanges(text) {
+  var t = String(text || '').replace(/[：:]\s*\d+/g, ''), out = [];
+  var specials = [
+    [/彼得前後書|彼前後/, [[59, 1, 60, 3]]], [/約翰[一二三壹貳參]{2,3}書|約翰書信/, [[61, 1, 63, 1]]], [/帖撒羅尼迦前後書|帖前後/, [[51, 1, 52, 3]]],
+    [/提摩太前後書|提前後/, [[53, 1, 54, 4]]], [/哥林多前後書|林前後/, [[45, 1, 46, 13]]], [/撒母耳記上下/, [[8, 1, 9, 24]]], [/列王紀上下/, [[10, 1, 11, 25]]], [/歷代志上下/, [[12, 1, 13, 36]]],
+    [/四福音/, [[39, 1, 42, 21]]], [/保羅書信/, [[44, 1, 56, 1]]], [/全本聖經|整本聖經|全聖經/, [[0, 1, 65, 22]]], [/(?:^|[^約])新約(?!聖經的)/, [[39, 1, 65, 22]]], [/舊約/, [[0, 1, 38, 4]]],
+  ];
+  specials.forEach(function (sp) { if (sp[0].test(t)) { sp[1].forEach(function (r) { out.push({ from: [r[0], r[1]], to: [r[2], r[3]] }); }); t = t.replace(sp[0], ' '); } });
+  var names = [];
+  BOOKS.forEach(function (b, i) { names.push([b[0], i, true]); if (b[1].length >= 2) names.push([b[1], i, true]); else names.push([b[1], i, false]); });
+  names.sort(function (a, b) { return b[0].length - a[0].length; });
+  var alt = names.map(function (n) { return n[0]; }).join('|');
+  var re = new RegExp('(' + alt + ')\\s*(?:第\\s*)?' + RT_NUM + '?\\s*(?:章)?(?:\\s*[-–—～~至到]\\s*(' + alt + ')?\\s*(?:第\\s*)?' + RT_NUM + '?\\s*章?)?', 'g');
+  var m;
+  while ((m = re.exec(t))) {
+    var n1 = names.filter(function (n) { return n[0] === m[1]; })[0], b1 = n1[1];
+    if (!n1[2] && !m[2]) continue; // 一個字的簡稱沒接數字：不算
+    var c1 = m[2] ? cnToNum(m[2]) : 1, b2 = m[3] ? bookIndexOfName(m[3]) : b1, c2;
+    if (m[4]) c2 = cnToNum(m[4]); else if (m[3]) c2 = BOOKS[b2][2]; else c2 = m[2] ? c1 : BOOKS[b1][2];
+    if (!(c1 >= 1)) c1 = 1; if (!(c2 >= 1)) c2 = BOOKS[b2][2];
+    out.push({ from: [b1, Math.min(c1, BOOKS[b1][2])], to: [b2, Math.min(c2, BOOKS[b2][2])] });
+  }
+  return out;
+}
+/** 日期：12/12、12月12日、2027/1/29；沒寫年份就用最接近今天的那一年 */
+function findDates(text, today) {
+  var out = [], re = /(?:(\d{4})\s*[\/.年-]\s*)?(\d{1,2})\s*[\/.月]\s*(\d{1,2})\s*(?:日|號)?/g, m, y0 = +today.slice(0, 4);
+  while ((m = re.exec(String(text || '')))) {
+    var mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+    var y = m[1] ? +m[1] : y0, s = y + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d;
+    if (!m[1] && rtDiff(today, s) < -180) s = (y + 1) + s.slice(4);
+    if (out.length && !m[1] && s < out[out.length - 1]) s = (+s.slice(0, 4) + 1) + s.slice(4);
+    out.push(s);
+  }
+  return out;
+}
+/** 回傳表單用的草稿（只放辨識到的欄位） */
+function parsePlanText(text, today) {
+  var t = String(text || ''), d = { cfg: {} };
+  // 先拿掉時間和日期，免得「約 3-5 分鐘」被當成約翰福音 3-5 章
+  var clean = t.replace(/(?:每天|每日)?\s*(?:約|大約)?\s*\d+\s*(?:[-–~～至]\s*\d+\s*)?分鐘/g, ' ').replace(/(?:\d{4}\s*[\/.年-]\s*)?\d{1,2}\s*[\/.月]\s*\d{1,2}\s*(?:日|號)?/g, ' ');
+  var ranges = findBibleRanges(clean);
+  if (ranges.length) { d.kind = 'bible'; d.cfg.ranges = ranges; }
+  var pm = new RegExp(RT_NUM + '\\s*[遍次]').exec(t); if (pm) { var p = cnToNum(pm[1]); if (p >= 1 && p <= 100) d.cfg.passes = p; }
+  var per = new RegExp('每(?:天|日)\\s*(?:讀)?\\s*' + RT_NUM + '\\s*([章篇])').exec(t);
+  if (per) { d.cfg.pace = 'perDay'; d.cfg.perDay = cnToNum(per[1]) || 1; if (per[2] === '篇' && !ranges.length) d.kind = 'book'; }
+  var ds = findDates(t, today);
+  if (ds[0]) d.start = ds[0];
+  if (ds[1]) d.end = ds[1];
+  var rest = [], wd = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
+  var rr = /(主日|週[日一二三四五六]|星期[日天一二三四五六]|禮拜[日天一二三四五六])\s*(?:休息|不讀|停)/g, mm;
+  while ((mm = rr.exec(t))) rest.push(mm[1] === '主日' ? 0 : wd[mm[1].slice(-1)]);
+  if (rest.length) d.cfg.rest = rest;
+  var mn = /(?:每天|每日)?\s*(?:約|大約)?\s*(\d+\s*(?:[-–~～至]\s*\d+\s*)?分鐘)/.exec(t); if (mn) d.minutes = mn[1].replace(/\s/g, '').replace(/[-~～至]/, '–');
+  return d;
+}
+
 /* ============================================================
    聖經書報共同追求打卡平台 — Cloudflare Pages Function 後端（/api）
    build.sh 把 src/shared.js＋這個檔案組成 functions/api.js；資料存在 D1（綁定名稱 DB，結構見 migrations/）
+   AI 綁定：AI（Workers AI，快速建立用；沒有也能用，只是改用文字規則辨識）
    環境變數：LINE_CHANNEL_ID（預設 2012412693）、ADMIN_LINE_USER_IDS（逗號分隔，平台管理員）、ALLOWED_ORIGINS（額外允許跨站呼叫的網址）
    ============================================================ */
 var KINDS = ['bible', 'book', 'custom'];
@@ -466,6 +552,106 @@ async function myData(env, user) {
   return { userId: uid, lineName: user.displayName, name: await nameOf(env, uid), joined: j.results || [], checks: c ? c.n : 0, created: (cr.results || []).map(function (x) { return x.title; }) };
 }
 
+
+/* ---------- 快速建立：貼文字、網址或圖片，AI 辨識讀經資訊（Workers AI，綁定 AI；沒有綁定就只用文字規則） ---------- */
+var AI_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
+function htmlToText(h) {
+  return String(h || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/[ \t\r\f\v]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+}
+async function readPage(url) {
+  var res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; ReadTogetherBot/1.0)', 'accept-language': 'zh-TW,zh;q=0.9' }, redirect: 'follow', signal: AbortSignal.timeout(12000) });
+  if (!res.ok) throw bad('打不開這個網址（' + res.status + '）');
+  var html = (await res.text()).slice(0, 800000);
+  var title = htmlToText((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [])[1] || '');
+  var links = [], seen = {}, re = /<a\b[^>]*href\s*=\s*["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi, m;
+  while ((m = re.exec(html)) && links.length < 400) {
+    var t = htmlToText(m[2]).replace(/\s+/g, ' ').slice(0, 120), u;
+    try { u = new URL(m[1], res.url || url).href; } catch (e) { continue; }
+    if (!t || !/^https:/.test(u) || seen[u]) continue;
+    seen[u] = 1; links.push({ t: t, u: u });
+  }
+  return { title: title, text: htmlToText(html).slice(0, 8000), links: links };
+}
+/** 目錄頁：連結文字像「第一篇」「第3章」「1. 」的，直接當篇目（網址最可靠） */
+function tocFromLinks(links) {
+  var items = links.filter(function (l) { return /第\s*[一二三四五六七八九十百零〇\d]+\s*[篇章講課週]|^\s*\d+\s*[.、．]/.test(l.t); });
+  return items.length >= 3 ? items.slice(0, 500) : [];
+}
+function pickJson(s) {
+  if (s && typeof s === 'object') return s;
+  s = String(s || ''); var a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+}
+function normalizeDraft(o) {
+  var d = { cfg: {} }; if (!o || typeof o !== 'object') return d;
+  if (KINDS.indexOf(o.kind) >= 0) d.kind = o.kind;
+  ['title', 'tag', 'minutes', 'desc'].forEach(function (k) { var v = str(o[k], k === 'desc' ? 300 : 40); if (v && v !== 'null') d[k] = v; });
+  if (ymdOf(o.start)) d.start = ymdOf(o.start);
+  if (ymdOf(o.end)) d.end = ymdOf(o.end);
+  var ranges = (Array.isArray(o.ranges) ? o.ranges : []).map(function (r) {
+    var b1 = bookIndexOfName(r && (r.from_book || r.book)), b2 = bookIndexOfName(r && (r.to_book || r.from_book || r.book));
+    if (b1 < 0) return null; if (b2 < 0) b2 = b1;
+    var c1 = parseInt(r.from_chapter, 10) || 1, c2 = parseInt(r.to_chapter, 10) || (r.to_book && b2 !== b1 ? BOOKS[b2][2] : (parseInt(r.from_chapter, 10) ? c1 : BOOKS[b1][2]));
+    return { from: [b1, Math.max(1, Math.min(c1, BOOKS[b1][2]))], to: [b2, Math.max(1, Math.min(c2, BOOKS[b2][2]))] };
+  }).filter(Boolean);
+  if (ranges.length) { d.cfg.ranges = ranges; d.kind = d.kind || 'bible'; }
+  var items = (Array.isArray(o.items) ? o.items : []).map(function (it) { return typeof it === 'string' ? { t: str(it, 120), u: '' } : { t: str(it && it.t, 120), u: cleanUrl(it && it.u) }; }).filter(function (it) { return it.t || it.u; }).slice(0, 500);
+  if (items.length) d.cfg.items = items;
+  var days = (Array.isArray(o.days) ? o.days : []).map(function (x) { return str(x, 200); }).filter(Boolean).slice(0, 400);
+  if (days.length) d.cfg.days = days;
+  if (str(o.book, 80) && str(o.book, 80) !== 'null') d.cfg.book = str(o.book, 80);
+  var p = parseInt(o.passes, 10); if (p >= 1 && p <= 100) d.cfg.passes = p;
+  var pd = parseInt(o.per_day, 10); if (pd >= 1 && pd <= 200) { d.cfg.pace = 'perDay'; d.cfg.perDay = pd; }
+  var rest = (Array.isArray(o.rest) ? o.rest : []).map(Number).filter(function (x, i, a) { return x >= 0 && x <= 6 && a.indexOf(x) === i; });
+  if (rest.length && rest.length < 7) d.cfg.rest = rest;
+  var roster = (Array.isArray(o.roster) ? o.roster : []).map(function (x) { return str(x, 20); }).filter(Boolean).slice(0, 200);
+  if (roster.length) d.cfg.roster = roster;
+  return d;
+}
+function fillDraft(d, extra) {
+  if (!extra) return d;
+  ['kind', 'title', 'tag', 'start', 'end', 'minutes', 'desc'].forEach(function (k) { if (!d[k] && extra[k]) d[k] = extra[k]; });
+  Object.keys(extra.cfg || {}).forEach(function (k) { if (d.cfg[k] == null) d.cfg[k] = extra.cfg[k]; });
+  return d;
+}
+var AI_PROMPT = '你是召會「共同讀經／讀書報打卡計畫」的建立助手。從下面的內容辨識建立計畫需要的資訊，只回傳一個 JSON 物件，不要其他文字。\n' +
+  '欄位：title（計畫名稱，20 字內）、tag（群組或團體名稱，例：高中弟兄之家）、kind（"bible" 讀聖經、"book" 讀職事書報、"custom" 已經排好每天內容的日程表）、' +
+  'ranges（聖經範圍陣列，每項 {from_book, from_chapter, to_book, to_chapter}，書卷用中文全名，例：彼得前書）、book（書報名稱）、items（書報篇目陣列 {t: 篇名, u: 網址}）、' +
+  'days（custom 時每天的內容，一天一項）、passes（讀幾遍，數字）、start、end（YYYY-MM-DD）、per_day（每天固定讀幾章或幾篇，沒說就 null）、' +
+  'rest（不讀的星期幾陣列，0=主日、1=週一…6=週六）、minutes（每天大約多久，例：3–5 分鐘）、desc（一句說明）、roster（參加的人名陣列）。沒提到的欄位給 null。日期沒寫年份時，選最接近今天的那一年。';
+async function aiParse(env, req) {
+  var today = todayStr(), raw = String(req.text || '').slice(0, 8000).trim(), image = String(req.image || '');
+  var url = cleanUrl(req.url) || (/^https?:\/\/\S+$/.test(raw) ? cleanUrl(raw.replace(/^http:/, 'https:')) : '');
+  if (image && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) throw bad('圖片格式不對');
+  if (image.length > 2400000) throw bad('圖片太大，請換小一點的圖');
+  if (!raw && !image && !url) throw bad('請貼上文字、網址，或上傳圖片');
+  var page = null, toc = [], note = [];
+  if (url) { page = await readPage(url); toc = tocFromLinks(page.links); }
+  var local = parsePlanText([url ? '' : raw, page ? page.title + '\n' + page.text.slice(0, 1500) : ''].join('\n'), today);
+  if (toc.length) { local.kind = local.cfg.ranges ? local.kind : 'book'; local.cfg.items = toc.map(function (l) { return { t: l.t, u: l.u }; }); local.cfg.book = local.cfg.book || (page.title || '').split(/[|｜\-–]/)[0].trim().slice(0, 80); }
+  if (page && !local.title && page.title) local.title = page.title.split(/[|｜\-–]/)[0].trim().slice(0, 40);
+  if (!env.AI) return { draft: local, ai: false, note: '目前用文字規則辨識（AI 還沒開啟）' };
+  var content = '今天是 ' + today + '（台北）。\n';
+  if (raw && !url) content += '使用者貼的內容：\n' + raw + '\n';
+  if (page) content += '網址：' + url + '\n網頁標題：' + page.title + '\n網頁內容（節錄）：\n' + page.text.slice(0, 5000) + '\n' + (page.links.length ? '網頁連結（文字 | 網址，節錄）：\n' + page.links.slice(0, 120).map(function (l) { return l.t + ' | ' + l.u; }).join('\n') + '\n' : '');
+  if (image) content += '（另附一張圖片，請一起辨識圖片裡的讀經進度、日期、篇目或名單）\n';
+  var msgs = [{ role: 'system', content: AI_PROMPT }, { role: 'user', content: image ? [{ type: 'text', text: content }, { type: 'image_url', image_url: { url: image } }] : content }];
+  var draft;
+  try {
+    var r = await env.AI.run(AI_MODEL, { messages: msgs, max_tokens: 2500, temperature: 0.1 });
+    draft = normalizeDraft(pickJson(r && (r.response !== undefined ? r.response : r)));
+  } catch (e) {
+    note.push('AI 暫時無法使用，改用文字規則辨識');
+    draft = { cfg: {} };
+  }
+  if (toc.length && (!draft.cfg.items || draft.cfg.items.length < toc.length)) { draft.cfg.items = local.cfg.items; draft.kind = draft.kind || 'book'; }
+  fillDraft(draft, local);
+  return { draft: draft, ai: true, note: note.join('；') };
+}
+
 /* ---------- 入口 ---------- */
 function corsHeaders(request, env) {
   var origin = request.headers.get('Origin') || '';
@@ -510,6 +696,7 @@ export async function onRequestPost(ctx) {
         case 'report': plan = await P(); await report(env, user, plan, req.date); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
         case 'unreport': plan = await P(); var d = ymdOf(req.date); if (!d) throw bad('日期不對');
           await env.DB.prepare('DELETE FROM checks WHERE plan_id = ? AND uid = ? AND date = ?').bind(plan.id, user.userId, d).run(); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
+        case 'aiParse': out = Object.assign({ ok: true }, await aiParse(env, req)); break;
         case 'myData': out = Object.assign({ ok: true }, await myData(env, user)); break;
         case 'deleteMyData': var u = user.userId;
           await env.DB.batch(['checks', 'members', 'people', 'sessions', 'handoffs'].map(function (t) { return env.DB.prepare('DELETE FROM ' + t + ' WHERE uid = ?').bind(u); }));

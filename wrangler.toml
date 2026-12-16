@@ -11,3 +11,7 @@ binding = "DB"
 database_name = "line-read-together-db"
 database_id = "57f0a801-6ce8-4d26-9dc2-a29894ab3ec1"
 migrations_dir = "migrations"
+
+# 快速建立（貼文字、網址、圖片自動辨識）用 Workers AI
+[ai]
+binding = "AI"
