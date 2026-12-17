@@ -229,7 +229,8 @@ function buildSchedule(plan) {
       i: out.length, date: dates[i], label: sliceLabel(kind, sl), pass: sl[0].p, pass2: sl[sl.length - 1].p,
       n: x.n || sl.length,
       links: kind === 'book' ? sl.filter(function (u) { return u.u; }).map(function (u) { return { t: u.t, u: u.u }; }) : [],
-      bc: kind === 'bible' ? sl.slice(0, 40).map(function (u) { return [u.b, u.c]; }) : []
+      bc: kind === 'bible' ? sl.slice(0, 40).map(function (u) { return [u.b, u.c]; }) : [],
+      ti: kind === 'book' ? sl.slice(0, 20).map(function (u) { return [u.i, u.t, u.u || '']; }) : []
     });
   });
   return out;
@@ -433,3 +434,80 @@ function parsePlanText(text, today) {
   var mnEn = /(\d+\s*(?:[-–~]\s*\d+\s*)?)(?:min(?:ute)?s?)\b/i.exec(t); if (!mn && mnEn) d.minutes = mnEn[1].replace(/\s/g, '').replace(/[-~]/, '–') + ' min';
   return d;
 }
+
+/* ---------- 參考連結：建立者勾選，每天的打卡頁自動指向當天的進度 ---------- */
+/** bibleread.online（英文恢復本＋註解）的書卷網址代稱 */
+var RV_SLUGS = 'genesis,exodus,leviticus,numbers,deuteronomy,joshua,judges,ruth,first-samuel,second-samuel,first-kings,second-kings,first-chronicles,second-chronicles,ezra,nehemiah,esther,job,psalms,proverbs,ecclesiastes,song-of-songs,isaiah,jeremiah,lamentations,ezekiel,daniel,hosea,joel,amos,obadiah,jonah,micah,nahum,habakkuk,zephaniah,haggai,zechariah,malachi,the-gospel-according-to-matthew,the-gospel-according-to-mark,the-gospel-according-to-luke,the-gospel-according-to-john,the-acts-of-the-apostles,the-epistle-of-paul-to-the-romans,the-first-epistle-of-paul-to-the-corinthians,the-second-epistle-of-paul-to-the-corinthians,the-epistle-of-paul-to-the-galatians,the-epistle-of-paul-to-the-ephesians,the-epistle-of-paul-to-the-philippians,the-epistle-of-paul-to-the-colossians,the-first-epistle-of-paul-to-the-thessalonians,the-second-epistle-of-paul-to-the-thessalonians,the-first-epistle-of-paul-to-timothy,the-second-epistle-of-paul-to-timothy,the-epistle-of-paul-to-titus,the-epistle-of-paul-to-philemon,the-epistle-to-the-hebrews,the-epistle-of-james,the-first-epistle-of-peter,the-second-epistle-of-peter,the-first-epistle-of-john,the-second-epistle-of-john,the-third-epistle-of-john,the-epistle-of-jude,revelation'.split(',');
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+/**
+ * per：chapter＝每一章一個連結（指到當天的章）、book＝每卷書一個連結、site＝固定網址
+ * for：bible 聖經計畫可選、book 書報計畫可選、all 都可選
+ */
+var SOURCES = [
+  { id: 'twgbr', per: 'chapter', for: 'bible', icon: '📖', zh: '聖經恢復本', en: 'Recovery Version (Chinese)', site: 'line.twgbr.org',
+    url: function (b, c) { return 'https://line.twgbr.org/recoveryversion/bible/' + pad2(b + 1) + '.html#C' + c + BOOKS_EN[b][0]; } },
+  { id: 'lifestudy', per: 'book', for: 'bible', icon: '📗', zh: '生命讀經', en: 'Life-study (Chinese)', site: 'line.twgbr.org/life-study',
+    url: function (b) { return 'https://line.twgbr.org/life-study/' + (b + 1) + '.html'; } },
+  { id: 'rven', per: 'chapter', for: 'bible', icon: '📘', zh: '英文恢復本＋註解', en: 'Recovery Version + footnotes', site: 'bibleread.online',
+    url: function (b, c) { return 'https://bibleread.online/bible/' + RV_SLUGS[b] + '/' + c + '/'; } },
+  { id: 'interlinear', per: 'chapter', for: 'bible', icon: '🔤', zh: '原文聖經', en: 'Original-language Bible', site: 'interlinear-bible-bcq.pages.dev',
+    url: function (b, c) { return bibleLink(b, c); } },
+  { id: 'rvtw', per: 'site', for: 'bible', icon: '🌐', zh: '網上聖經恢復本', en: 'Online Recovery Version', site: 'recoveryversion.com.tw', url: function () { return 'https://recoveryversion.com.tw/'; } },
+  { id: 'lsmlife', per: 'site', for: 'all', icon: '📚', zh: '網上生命讀經', en: 'Online Life-study', site: 'lsmchinese.org', url: function () { return 'https://lsmchinese.org/lifestudy/index.html'; } },
+  { id: 'lsmbooks', per: 'site', for: 'book', icon: '📚', zh: '網上圖書', en: 'Online ministry books', site: 'lsmchinese.org', url: function () { return 'https://lsmchinese.org/books/index.html'; } },
+  { id: 'crystal', per: 'site', for: 'book', icon: '💎', zh: '結晶讀經', en: 'Crystallization-study', site: 'lsmchinese.org', url: function () { return 'https://lsmchinese.org/crystal/index.html'; } },
+  { id: 'digest', per: 'site', for: 'book', icon: '🎧', zh: '職事文摘多媒體資源', en: 'Ministry Digest media', site: 'ministrydigest.twgbr.org', url: function () { return 'https://ministrydigest.twgbr.org/'; } },
+  { id: 'mbooks', per: 'site', for: 'all', icon: '📕', zh: 'Ministry Books（英文書報）', en: 'Ministry Books (English)', site: 'ministrybooks.org', url: function () { return 'https://www.ministrybooks.org/'; } },
+];
+var SOURCE_IDS = SOURCES.map(function (s) { return s.id; });
+/** 沒設定過的計畫（包括以前建立的）自動用這組 */
+function defaultSources(kind) { return kind === 'bible' ? ['twgbr', 'lifestudy', 'interlinear'] : []; }
+function planSources(plan) {
+  var s = plan && plan.cfg && plan.cfg.sources;
+  var ids = Array.isArray(s) ? s : defaultSources(plan && plan.kind);
+  return SOURCES.filter(function (x) { return ids.indexOf(x.id) >= 0 && (x.for === 'all' || x.for === plan.kind); });
+}
+/** 一天的參考連結：[{ src, label, url }]，聖經按章、生命讀經按書卷、網站只放一次 */
+function dayLinks(plan, day) {
+  var out = [], bc = (day && day.bc) || [], books = [];
+  bc.forEach(function (x) { if (books.indexOf(x[0]) < 0) books.push(x[0]); });
+  var lsb = plan.kind === 'book' ? lifeStudyBook(plan) : -1;
+  if (lsb >= 0) {
+    var ls = SOURCES.filter(function (x) { return x.id === 'lifestudy'; })[0];
+    ((day && day.ti) || []).filter(function (x) { return !x[2]; }).slice(0, 8).forEach(function (x) { out.push({ src: ls, label: x[1], url: lifeStudyMsgUrl(lsb, messageNo(x[1], x[0])) }); });
+  }
+  planSources(plan).forEach(function (s) {
+    if (s.per === 'chapter') bc.slice(0, 8).forEach(function (x) { out.push({ src: s, label: bookShort(x[0]) + ' ' + x[1], url: s.url(x[0], x[1]) }); });
+    else if (s.per === 'book') books.slice(0, 4).forEach(function (b) { out.push({ src: s, label: bookFull(b), url: s.url(b) }); });
+    else out.push({ src: s, label: '', url: s.url() });
+  });
+  return out;
+}
+/** 當天最主要的一個連結（給圖卡按鈕、日程小圖示用） */
+function mainLink(plan, day) {
+  var l = dayLinks(plan, day).filter(function (x) { return x.src.per === 'chapter' || (plan.kind === 'book' && x.src.id === 'lifestudy'); })[0];
+  if (l) return l.url;
+  if (day && day.links && day.links[0]) return day.links[0].u;
+  if (plan.cfg && plan.cfg.link) return plan.cfg.link;
+  var any = dayLinks(plan, day)[0];
+  return any ? any.url : '';
+}
+
+/* ---------- 生命讀經書報：自動連到臺灣福音書房網上生命讀經的每一篇 ---------- */
+/** 書報名稱像「彼得前書生命讀經」→ 書卷索引；不是就回傳 -1 */
+function lifeStudyBook(plan) {
+  var name = String((plan.cfg && plan.cfg.book) || plan.title || '');
+  var m = /(.+?)\s*生命讀經/.exec(name) || /Life-?study of\s+(.+)/i.exec(name);
+  if (!m) return -1;
+  var n = m[1].replace(/[《》〈〉「」\s]/g, '');
+  var b = bookIndexOfName(n);
+  if (b < 0) for (var i = 0; i < BOOKS.length; i++) if (n.indexOf(BOOKS[i][0]) >= 0) { b = i; break; }
+  return b;
+}
+/** 篇名裡的第幾篇；找不到用順序 */
+function messageNo(title, idx) {
+  var m = /第\s*([一二三四五六七八九十百零〇兩\d]+)\s*篇/.exec(title || '') || /^\s*(\d+)/.exec(title || '') || /message\s*(\d+)/i.exec(title || '');
+  var n = m ? cnToNum(m[1]) : NaN;
+  return n >= 1 ? n : idx + 1;
+}
+function lifeStudyMsgUrl(b, n) { return 'https://line.twgbr.org/life-study/' + (b + 1) + (n > 1 ? '_' + n : '') + '.html'; }

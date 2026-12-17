@@ -27,7 +27,7 @@ function demoInit() {
     var pl = DEMO_MODE === 'roster' ? DEMO_DB.plans.rdemo2 : DEMO_DB.plans.rdemo1;
     pl.members = pl.members.filter(function (m) { return m.userId !== 'Ume'; }); delete pl.checks.Ume;
   }
-  var q = { plan: 'p=rdemo1', done: 'p=rdemo1', join: 'p=rdemo1', roster: 'p=rdemo2', week: 'p=rdemo1&page=week', sched: 'p=rdemo1&page=sched', members: 'p=rdemo1&page=members', 'new': 'new=1', edit: 'p=rdemo1&page=edit', mydata: 'page=mydata', linked: 'ho=demo' }[DEMO_MODE];
+  var q = { admin: 'page=admin', install: 'install=1&p=rdemo1&n=彼得書信讀十遍', plan: 'p=rdemo1', done: 'p=rdemo1', join: 'p=rdemo1', roster: 'p=rdemo2', week: 'p=rdemo1&page=week', sched: 'p=rdemo1&page=sched', members: 'p=rdemo1&page=members', 'new': 'new=1', edit: 'p=rdemo1&page=edit', mydata: 'page=mydata', linked: 'ho=demo' }[DEMO_MODE];
   if (q) { var keep = PARAMS.has('notour') ? '&notour' : ''; try { history.replaceState(null, '', '?demo=' + DEMO_MODE + keep + '&' + q); PARAMS = new URLSearchParams(location.search); } catch (e) { PARAMS = new URLSearchParams(q + keep); } }
 }
 function demoState(pid) {
@@ -65,6 +65,9 @@ function demoApi(action, x) {
           case 'setCover': P.plan._coverData = x.image || ''; P.plan.coverV = x.image ? Date.now() : 0; return res(demoState(x.planId));
           case 'deletePlan': delete DEMO_DB.plans[x.planId]; return res({ ok: true });
           case 'aiParse': return res({ ok: true, draft: parsePlanText(x.text || '', DEMO_TODAY), ai: false, note: x.image ? '預覽模式不辨識圖片' : '預覽模式用文字規則辨識' });
+          case 'adminPlans': return res({ ok: true, admin: true, today: DEMO_TODAY, stats: { plans: 2, active: 2, users: 21, checks: 80, today: 10, week: 60, weekUsers: 19 }, plans: Object.keys(DEMO_DB.plans).map(function (k) { var x = DEMO_DB.plans[k], p = x.plan, sm = demoSummary(x); return { id: p.id, title: p.title, tag: p.tag, kind: p.kind, scope: sm.scope, creator: p.creator, creatorId: p.creatorId, start: p.start, end: sm.end, open: p.open !== false, theme: p.theme, members: x.members.length, checks: 40, today: sm.doneToday, todayScheduled: !!sm.today, days: 49, pct: sm.pct, status: p.open === false ? 'closed' : 'active', lastAt: '' }; }) });
+          case 'adminBatch': x.ids.forEach(function (id) { var pl = DEMO_DB.plans[id]; if (!pl) return; if (x.op === 'delete') delete DEMO_DB.plans[id]; else pl.plan.open = x.op === 'open'; }); return res({ ok: true, done: x.ids.length });
+          case 'adminUsers': case 'setAdmin': return res({ ok: true, me: 'Ume', users: DEMO_DB.plans.rdemo1.members.map(function (m, i) { return { userId: m.userId, name: m.name, lineName: m.name, plans: 1, checks: 4, created: m.userId === 'Ume' ? 2 : 0, lastAt: '2026/12/15 07:0' + (i % 9), admin: m.userId === 'Ume' || (x.on && m.userId === x.userId), fixedAdmin: m.userId === 'Ume' }; }) });
           case 'myData': return res({ ok: true, lineName: '簡晨光 Isaiah Chien', name: '簡晨光', joined: [{ plan: '彼得書信讀十遍', name: '簡晨光' }], checks: 4, created: ['彼得書信讀十遍', '神話語的職事'] });
           case 'deleteMyData': return res({ ok: true });
         }

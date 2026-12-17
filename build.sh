@@ -3,7 +3,7 @@
 cd "$(dirname "$0")"
 VER=$(sed -n 1p VERSION 2>/dev/null); VDATE=$(sed -n 2p VERSION 2>/dev/null)
 ESB=$(command -v esbuild || ls /opt/npm-tools/node_modules/.bin/esbuild 2>/dev/null || ls node_modules/.bin/esbuild 2>/dev/null)
-js() { if [ -n "$ESB" ]; then cat src/shared.js src/app.js src/demo.js src/en.js | "$ESB" --loader=js --minify --charset=utf8 --target=es2017 --legal-comments=none --log-level=error; else cat src/shared.js src/app.js src/demo.js src/en.js; fi; echo; echo 'boot();'; }
+js() { if [ -n "$ESB" ]; then cat src/shared.js src/app.js src/extra.js src/demo.js src/en.js | "$ESB" --loader=js --minify --charset=utf8 --target=es2017 --legal-comments=none --log-level=error; else cat src/shared.js src/app.js src/extra.js src/demo.js src/en.js; fi; echo; echo 'boot();'; }
 css() { if [ -n "$ESB" ]; then "$ESB" --loader=css --minify --charset=utf8 --log-level=error < src/style.css; else cat src/style.css; fi; }
 {
 cat <<'H'
@@ -56,6 +56,7 @@ H
 } > index.html
 # 版本號同步到前端的 CHANGELOG 由人工維護；這裡只檢查一致
 grep -q "\['${VER#v}'" src/app.js || echo "⚠️ src/app.js 的 CHANGELOG 最上面不是 ${VER}，請補一筆更新紀錄"
+printf '{"v":"%s"}\n' "$VER" > version.json
 # 後端：共用的日程程式＋API（Cloudflare Pages Function，路徑 /api）
 { echo '/* 由 build.sh 產生：請改 src/shared.js、src/api.js */'; cat src/shared.js; echo; cat src/api.js; } > functions/api.js
 echo "built index.html ($(wc -c < index.html) bytes), functions/api.js ($(wc -l < functions/api.js) lines) $VER"

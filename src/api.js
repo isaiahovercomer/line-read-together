@@ -95,6 +95,7 @@ function cleanCfg(kind, c) {
   }
   out.link = cleanUrl(c.link);
   out.roster = (Array.isArray(c.roster) ? c.roster : []).map(function (x) { return str(x, 20); }).filter(Boolean).slice(0, 200);
+  if (Array.isArray(c.sources)) out.sources = SOURCE_IDS.filter(function (x) { return c.sources.indexOf(x) >= 0; }); // 沒設定就用預設（以前建立的計畫也一樣）
   out.autoPost = ['firstLast', 'off'].indexOf(c.autoPost) >= 0 ? c.autoPost : 'always'; // 預設：每個人讀完都發最新進度卡
   out.src = str(c.src, 40);
   return out;
@@ -243,6 +244,120 @@ async function myData(env, user) {
 }
 
 
+
+/* ---------- 後台管理：建立者管自己建立的計畫；平台管理員管全部 ---------- */
+async function adminPlans(env, user) {
+  var admin = await isAdmin(env, user.userId), today = todayStr(), week = taipeiDate(-6);
+  var sel = 'SELECT p.*, (SELECT COUNT(*) FROM members m WHERE m.plan_id = p.id) AS mcount, (SELECT COUNT(*) FROM checks c WHERE c.plan_id = p.id) AS ccount, ' +
+    '(SELECT COUNT(*) FROM checks c WHERE c.plan_id = p.id AND c.date = ?) AS tcount, (SELECT MAX(at) FROM checks c WHERE c.plan_id = p.id) AS last_at FROM plans p';
+  var r = admin ? await env.DB.prepare(sel + ' ORDER BY p.created DESC').bind(today).all()
+    : await env.DB.prepare(sel + ' WHERE p.creator_id = ? ORDER BY p.created DESC').bind(today, user.userId).all();
+  var plans = (r.results || []).map(function (x) {
+    var p = rowToPlan(x), sched = buildSchedule(p), end = scheduleEnd(sched, p), days = sched.length, m = x.mcount || 0;
+    var status = !p.open ? 'closed' : today < p.start ? 'upcoming' : today > end ? 'ended' : 'active';
+    return { id: p.id, title: p.title, tag: p.tag, kind: p.kind, scope: planScope(p), creator: p.creator, creatorId: p.creatorId, start: p.start, end: end, open: p.open, theme: p.theme,
+      members: m, checks: x.ccount || 0, today: x.tcount || 0, todayScheduled: sched.some(function (d) { return d.date === today; }), days: days,
+      pct: m && days ? Math.min(100, Math.round((x.ccount || 0) / (m * days) * 100)) : 0, lastAt: x.last_at || '', status: status, created: p.created };
+  });
+  var stats = null;
+  if (admin) {
+    var rs = await env.DB.batch([
+      env.DB.prepare('SELECT COUNT(*) AS n FROM people'),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM checks'),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM checks WHERE date = ?').bind(today),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM checks WHERE date >= ?').bind(week),
+      env.DB.prepare('SELECT COUNT(DISTINCT uid) AS n FROM checks WHERE date >= ?').bind(week),
+    ]);
+    var n = function (i) { return rs[i].results && rs[i].results[0] ? rs[i].results[0].n : 0; };
+    stats = { plans: plans.length, active: plans.filter(function (p) { return p.status === 'active'; }).length, users: n(0), checks: n(1), today: n(2), week: n(3), weekUsers: n(4) };
+  }
+  return { admin: admin, plans: plans, stats: stats, today: today };
+}
+function taipeiDate(offsetDays) { return new Date(Date.now() + 8 * 3600e3 + (offsetDays || 0) * 864e5).toISOString().slice(0, 10); }
+async function adminBatch(env, user, ids, op) {
+  if (!Array.isArray(ids) || !ids.length) throw bad('請先勾選計畫');
+  if (['open', 'close', 'delete'].indexOf(op) < 0) throw bad('未知的動作');
+  var done = 0;
+  for (var i = 0; i < Math.min(ids.length, 200); i++) {
+    var plan = await findPlan(env, ids[i]);
+    await needManage(env, user, plan);
+    if (op === 'delete') await env.DB.batch(['covers', 'checks', 'members'].map(function (t) { return env.DB.prepare('DELETE FROM ' + t + ' WHERE plan_id = ?').bind(plan.id); }).concat([env.DB.prepare('DELETE FROM plans WHERE id = ?').bind(plan.id)]));
+    else await env.DB.prepare('UPDATE plans SET open = ? WHERE id = ?').bind(op === 'open' ? 1 : 0, plan.id).run();
+    done++;
+  }
+  return done;
+}
+function envAdmins(env) { return String(env.ADMIN_LINE_USER_IDS || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+async function adminUsers(env, user) {
+  if (!(await isAdmin(env, user.userId))) throw bad('只有平台管理員可以看');
+  var rs = await env.DB.batch([
+    env.DB.prepare('SELECT p.uid, p.name, p.line_name, p.updated, (SELECT COUNT(*) FROM members m WHERE m.uid = p.uid) AS plans, (SELECT COUNT(*) FROM checks c WHERE c.uid = p.uid) AS checks, (SELECT MAX(at) FROM checks c WHERE c.uid = p.uid) AS last_at, (SELECT COUNT(*) FROM plans x WHERE x.creator_id = p.uid) AS created FROM people p ORDER BY last_at DESC'),
+    env.DB.prepare('SELECT uid FROM admins'),
+  ]);
+  var table = (rs[1].results || []).map(function (x) { return x.uid; }), fixed = envAdmins(env);
+  return { me: user.userId, users: (rs[0].results || []).map(function (x) {
+    return { userId: x.uid, name: x.name || '', lineName: x.line_name || '', plans: x.plans || 0, checks: x.checks || 0, created: x.created || 0, lastAt: x.last_at || '', seen: x.updated || '',
+      admin: fixed.indexOf(x.uid) >= 0 || table.indexOf(x.uid) >= 0, fixedAdmin: fixed.indexOf(x.uid) >= 0 };
+  }) };
+}
+async function setAdmin(env, user, uid, on) {
+  if (!(await isAdmin(env, user.userId))) throw bad('只有平台管理員可以設定');
+  uid = str(uid, 60);
+  if (!uid) throw bad('缺少使用者');
+  if (!on && envAdmins(env).indexOf(uid) >= 0) throw bad('這位管理員寫在網站設定裡，要在 Cloudflare 改');
+  if (!on && uid === user.userId) throw bad('不能取消自己的管理員');
+  if (on) {
+    var p = await env.DB.prepare('SELECT name, line_name FROM people WHERE uid = ?').bind(uid).first();
+    if (!p) throw bad('找不到這位使用者');
+    await env.DB.prepare('INSERT OR REPLACE INTO admins (uid, name) VALUES (?, ?)').bind(uid, p.name || p.line_name || '').run();
+  } else await env.DB.prepare('DELETE FROM admins WHERE uid = ?').bind(uid).run();
+  ADMIN_CACHE = {};
+}
+
+
+/* ---------- 書報：依名稱自動找網上連結（網上生命讀經、lsmchinese 網上圖書） ---------- */
+async function cachedText(url) {
+  var cache = typeof caches !== 'undefined' ? caches.default : null, key = new Request(url);
+  if (cache) { var hit = await cache.match(key); if (hit) return hit.text(); }
+  var res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; ReadTogetherBot/1.0)' }, signal: AbortSignal.timeout(10000) });
+  if (!res.ok) throw new Error('fetch ' + res.status);
+  var text = await res.text();
+  if (cache) await cache.put(key, new Response(text, { headers: { 'cache-control': 'public, max-age=86400', 'content-type': 'text/html; charset=utf-8' } }));
+  return text;
+}
+function anchors(html, base) {
+  var out = [], re = /<a\b[^>]*href\s*=\s*["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi, m;
+  while ((m = re.exec(html))) { var t = htmlToText(m[2]).replace(/\s+/g, ''); try { if (t) out.push({ t: t, u: new URL(m[1], base).href }); } catch (e) { } }
+  return out;
+}
+function normTitle(s) { return String(s || '').replace(/[《》〈〉「」『』\s·・:：,，.。()（）\-—]/g, '').toLowerCase(); }
+async function suggestLinks(env, title) {
+  title = str(title, 80);
+  if (title.length < 2) return { suggestions: [], lifeStudy: null };
+  var out = [], key = normTitle(title), lifeStudy = null;
+  var b = lifeStudyBook({ cfg: { book: title } });
+  if (b >= 0) {
+    var count = 0;
+    try { var h = await cachedText('https://line.twgbr.org/life-study/' + (b + 1) + '.html'), re = new RegExp('/life-study/' + (b + 1) + '_(\\d+)\\.html', 'g'), m; while ((m = re.exec(h))) count = Math.max(count, +m[1]); } catch (e) { }
+    lifeStudy = { book: b, name: BOOKS[b][0] + '生命讀經', count: count };
+    out.push({ title: BOOKS[b][0] + '生命讀經', url: 'https://line.twgbr.org/life-study/' + (b + 1) + '.html', site: 'line.twgbr.org', perMessage: true });
+    try {
+      var li = anchors(await cachedText('https://lsmchinese.org/lifestudy/index.html'), 'https://lsmchinese.org/lifestudy/index.html');
+      var hit = li.filter(function (a) { return a.t === BOOKS[b][0] && /-idx\.html$/.test(a.u); })[0];
+      if (hit) out.push({ title: BOOKS[b][0] + '生命讀經（網上生命讀經）', url: hit.u, site: 'lsmchinese.org' });
+    } catch (e) { }
+  }
+  try {
+    var books = anchors(await cachedText('https://lsmchinese.org/books/index.html'), 'https://lsmchinese.org/books/index.html').filter(function (a) { return /\/books\/[\d-]+\.html$/.test(a.u); });
+    var scored = books.map(function (a) {
+      var t = normTitle(a.t), sc = t === key ? 100 : t.indexOf(key) >= 0 ? 70 - (t.length - key.length) : key.indexOf(t) >= 0 && t.length >= 3 ? 50 - (key.length - t.length) : 0;
+      return { a: a, sc: sc };
+    }).filter(function (x) { return x.sc > 0; }).sort(function (x, y) { return y.sc - x.sc; }).slice(0, 5);
+    scored.forEach(function (x) { out.push({ title: x.a.t, url: x.a.u, site: 'lsmchinese.org' }); });
+  } catch (e) { }
+  return { suggestions: out, lifeStudy: lifeStudy };
+}
+
 /* ---------- 快速建立：貼文字、網址或圖片，AI 辨識讀經資訊（Workers AI，綁定 AI；沒有綁定就只用文字規則） ---------- */
 var AI_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 function htmlToText(h) {
@@ -388,6 +503,11 @@ export async function onRequestPost(ctx) {
         case 'unreport': plan = await P(); var d = ymdOf(req.date); if (!d) throw bad('日期不對');
           await env.DB.prepare('DELETE FROM checks WHERE plan_id = ? AND uid = ? AND date = ?').bind(plan.id, user.userId, d).run(); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
         case 'aiParse': out = Object.assign({ ok: true }, await aiParse(env, req)); break;
+        case 'adminPlans': out = Object.assign({ ok: true }, await adminPlans(env, user)); break;
+        case 'adminBatch': out = { ok: true, done: await adminBatch(env, user, req.ids, req.op) }; break;
+        case 'adminUsers': out = Object.assign({ ok: true }, await adminUsers(env, user)); break;
+        case 'setAdmin': await setAdmin(env, user, req.userId, !!req.on); out = Object.assign({ ok: true }, await adminUsers(env, user)); break;
+        case 'suggestLinks': out = Object.assign({ ok: true }, await suggestLinks(env, req.title)); break;
         case 'myData': out = Object.assign({ ok: true }, await myData(env, user)); break;
         case 'deleteMyData': var u = user.userId;
           await env.DB.batch(['checks', 'members', 'people', 'sessions', 'handoffs'].map(function (t) { return env.DB.prepare('DELETE FROM ' + t + ' WHERE uid = ?').bind(u); }));

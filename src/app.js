@@ -5,6 +5,8 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
+  ['1.6.0', '2026/12/17', '後台管理（搜尋、勾選多個、修改、開放／關閉、刪除、當範本；平台管理員看統計、管理使用者與管理員）；安裝到手機主畫面（整個平台或單一計畫）；進度存成圖片；QR 碼邀請；投影今天的進度；有新版本會提醒更新；聚焦式使用教學；書報輸入名稱自動推薦網上連結，生命讀經每一篇自動連結', 'Admin (search, select many, edit, open/close, delete, template; platform admins see statistics and manage users); install to home screen; save progress as a picture; QR invitation; project today’s progress; update notice; spotlight guide; ministry books get suggested links automatically'],
+  ['1.5.0', '2026/12/17', '參考連結：建立計畫時勾選聖經恢復本、生命讀經、英文恢復本＋註解、原文聖經或書報網站，每天的打卡頁和群組進度卡自動連到當天的書卷章節；已經建立的聖經計畫自動補上恢復本、生命讀經、原文聖經', 'Reference links: choose Recovery Version, Life-study, English RV with footnotes, the original-language Bible or ministry sites; each day’s page and the group card link to that day’s chapters. Existing Bible plans get the default links automatically.'],
   ['1.4.0', '2026/12/16', '每個人讀完都自動把最新進度卡發回群組（預設，可在設定改）；群組進度卡改成精簡版：上方封面圖、讀完的人排成一行並標🔥、還在路上只列前幾位、「看完整名單」按鈕；建立計畫時可上傳封面圖', 'After each check-in the latest progress card goes back to the group (default; changeable in settings); compact progress card with a cover picture, readers in one line with 🔥, and a “Full list” button; upload a cover picture for each plan'],
   ['1.3.0', '2026/12/16', '英文介面（右上角切換）；開啟更快（先顯示上次的畫面、背景再更新，打卡立刻生效）；打卡可留一句今天的享受；提醒還在路上的人；讀經文連結（原文聖經）；複製文字版進度；用舊計畫當範本再建一個；全部讀完的慶祝卡', 'English interface (switch at top right); faster opening (shows the last screen at once and refreshes in the background; check-ins take effect instantly); add a one-line note when checking in; remind those still reading; links to the Bible text; copy the progress as text; reuse a plan as a template; a celebration card when you finish'],
   ['1.2.1', '2026/12/16', '加上分享連結的預覽縮圖（LINE、FB 貼網址會顯示圖卡）', 'Link preview image for sharing'],
@@ -44,18 +46,7 @@ function setLang(l) {
 }
 document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-Hant';
 
-function tourSteps() {
-  return [
-    { since: 1, ill: '📖', t: T('建立一個共同追求計畫'), d: T('選聖經範圍（或書報篇目、自訂每天內容）、要讀幾遍、從哪天到哪天，平台自動排好每天的進度。') },
-    { since: 2, ill: '✨', t: T('快速建立'), d: T('建立計畫時，貼一段通知文字、書報目錄網址，或上傳進度表的照片，按「自動辨識」就幫你填好範圍、日期和遍數，再自己調整。') },
-    { since: 1, ill: '💌', t: T('發邀請圖卡到群組'), d: T('按「邀請大家一起讀」，選 LINE 群組或朋友；大家點圖卡上的「一起讀」就加入了。') },
-    { since: 1, ill: '✅', t: T('每天讀完按一下'), d: T('讀完按「我讀完了」，還可以留一句今天的享受。在群組裡打開的話，最新進度卡會發回群組，大家互相激勵。漏掉的日子可以補讀。') },
-    { since: 3, ill: '📣', t: T('互相提醒、一起享受'), d: T('有人還在路上，可以發提醒卡；聖經計畫有「讀經文」連結；進度可以複製成文字貼到群組。') },
-    { since: 4, ill: '🖼️', t: T('精簡進度卡＋封面圖'), d: T('每個人讀完，最新的精簡進度卡就會自動發回群組，大家都看得到誰讀完了。建立計畫時可以上傳封面圖，放在卡片最上面。') },
-    { since: 1, ill: '🔥', t: T('一起看進度'), d: T('看今天誰讀完了、這週的打卡表、全員連續到齊天數。也可以在 full-time-growing 首頁直接打卡。') },
-  ];
-}
-var TOUR_VERSION = 4;
+var TOUR_VERSION = 6;
 
 var THEMES = {
   brick:  { zh: '磚紅', en: 'Brick red', c: '#B5563C', soft: '#F6EDE3' },
@@ -182,7 +173,10 @@ var S = null;        // 目前這個計畫的狀態
 var justDone = false;
 var weekCursor = null;
 function route() {
+  if (TOUR) endTour();
+  if (PARAMS.has('install')) return renderInstall();
   if (PARAMS.get('ho')) return renderLinked();
+  if (PARAMS.get('page') === 'admin') return renderAdmin();
   if (PARAMS.get('page') === 'mydata') return renderMyData();
   if (PARAMS.has('new')) return renderEdit(null);
   var pid = PARAMS.get('p');
@@ -232,15 +226,19 @@ function homeView(j, keepScroll) {
     html += '<details class="card" style="margin-top:14px"><summary><b>' + T('平台上所有計畫（{n}）', { n: j.all.length }) + '</b><span class="muted">' + T('・平台管理員') + '</span></summary>' +
       j.all.map(function (p) { return '<div class="row"><div><b>' + esc(p.title) + '</b><div class="muted small">' + esc([p.tag, p.creator, rtMd(p.start) + '～' + rtMd(p.end), T('{n} 人', { n: p.members }), p.open ? '' : T('已關閉')].filter(Boolean).join('・')) + '</div></div><button class="mini" data-open="' + esc(p.id) + '">' + T('開啟') + '</button></div>'; }).join('') + '</details>';
   }
+  var canAdmin = (j.me && j.me.isAdmin) || j.plans.some(function (p) { return p.mine; });
+  html += '<div class="two" style="margin-top:4px">' + (canAdmin ? '<button class="plain" id="admin">' + T('🛠 後台管理') + '</button>' : '<span></span>') + (isStandalone() ? '<span></span>' : '<button class="plain" id="installApp">' + T('📲 安裝到主畫面') + '</button>') + '</div>';
   html += '<button class="link" id="mydata">' + T('我的個人資料') + '</button><button class="link" id="tour">' + T('使用說明') + '</button>';
   view(html, keepScroll);
   bindTop('');
   $('new').onclick = function () { go('new=1'); };
   $('mydata').onclick = function () { go('page=mydata'); };
-  $('tour').onclick = function () { showTour(0); };
+  $('tour').onclick = tourHere;
+  if ($('admin')) $('admin').onclick = function () { go('page=admin'); };
+  if ($('installApp')) $('installApp').onclick = function () { startInstall(null); };
   $$('[data-open]').forEach(function (b) { b.onclick = function () { go('p=' + b.dataset.open); }; });
   $$('[data-plan]').forEach(function (b) { b.onclick = function () { go('p=' + b.dataset.plan); }; });
-  maybeTour();
+  autoTour('home');
 }
 /** 首頁摘要的標題是後端算的中文；聖經計畫用章節資料依目前語言重組 */
 function dayLabel(x) { return x.bc && x.bc.length && LANG === 'en' ? sliceLabel('bible', x.bc.map(function (y) { return { b: y[0], c: y[1] }; })) : x.label; }
@@ -300,11 +298,19 @@ function bindPlanChrome() {
 }
 function minutesText() { return S.plan.minutes ? T('約 {m}', { m: S.plan.minutes }) : ''; }
 function readingLinks(day) {
-  var links = [];
-  if (day && day.bc && day.bc.length) day.bc.slice(0, 6).forEach(function (x) { links.push('<a href="' + bibleLink(x[0], x[1]) + '" target="_blank" rel="noopener">📖 ' + esc(bookShort(x[0]) + ' ' + x[1]) + '</a>'); });
-  (day && day.links || []).slice(0, 6).forEach(function (l) { links.push('<a href="' + esc(l.u) + '" target="_blank" rel="noopener">📄 ' + esc(l.t) + '</a>'); });
-  if (S.plan.cfg.link) links.push('<a href="' + esc(S.plan.cfg.link) + '" target="_blank" rel="noopener">🔗 ' + T('打開讀的內容') + '</a>');
-  return links.length ? '<div class="reading-links">' + links.join('') + '</div>' : '';
+  var rows = [], groups = {};
+  dayLinks(S.plan, day).forEach(function (l) { (groups[l.src.id] = groups[l.src.id] || { src: l.src, items: [] }).items.push(l); });
+  Object.keys(groups).forEach(function (k) {
+    var g = groups[k], name = g.src.icon + ' ' + (LANG === 'en' ? g.src.en : g.src.zh);
+    if (g.src.per === 'site') rows.push('<a class="src-site" href="' + esc(g.items[0].url) + '" target="_blank" rel="noopener">' + esc(name) + '</a>');
+    else rows.push('<div class="src-row"><span class="src-name">' + esc(name) + '</span>' + g.items.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + '</a>'; }).join('') + '</div>');
+  });
+  var extra = [];
+  (day && day.links || []).slice(0, 6).forEach(function (l) { extra.push('<a href="' + esc(l.u) + '" target="_blank" rel="noopener">📄 ' + esc(l.t) + '</a>'); });
+  if (S.plan.cfg.link) extra.push('<a href="' + esc(S.plan.cfg.link) + '" target="_blank" rel="noopener">🔗 ' + T('打開讀的內容') + '</a>');
+  var sites = rows.filter(function (r) { return r.indexOf('src-site') >= 0; }), chRows = rows.filter(function (r) { return r.indexOf('src-site') < 0; });
+  if (!chRows.length && !sites.length && !extra.length) return '';
+  return '<div class="reading-links">' + chRows.join('') + (extra.length || sites.length ? '<div class="src-row">' + extra.join('') + sites.join('') + '</div>' : '') + '</div>';
 }
 function myCheck(date) { var m = S.checks[S.me.userId]; return m && m[date]; }
 function renderToday(keepScroll) {
@@ -353,7 +359,7 @@ function renderToday(keepScroll) {
     if (b.left.length) html += '<div style="margin-top:10px;font-weight:700">' + T('⏳ 還在路上') + ' <span class="muted">' + T('{n} 人', { n: b.left.length }) + '</span></div><div class="left">' + b.left.map(function (m) { return esc(m.name); }).join(T('、')) + '</div>' +
       '<div class="cheer">' + T('再 {n} 人，今天就全員到齊 💪', { n: b.left.length }) + '</div>';
     else if (b.total) html += '<div class="cheer">' + T('🎉 今天全員到齊！') + '</div>';
-    html += '<div class="two" style="margin-top:6px">' + (b.left.length ? '<button class="plain" id="remind">' + T('📣 提醒大家') + '</button>' : '<span></span>') + '<button class="plain" id="copyBoard">' + T('📋 複製文字版') + '</button></div></div>';
+    html += '<div class="board-tools no-shot">' + (b.left.length ? '<button class="plain" id="remind">' + T('📣 提醒大家') + '</button>' : '') + '<button class="plain" id="copyBoard">' + T('📋 複製文字') + '</button><button class="plain" id="shotBoard">' + T('🖼 存成圖片') + '</button><button class="plain" id="projBoard">' + T('📺 投影') + '</button></div></div>';
   }
 
   html += '<div class="card"><h2>' + T('我的進度') + '</h2><div class="stats">' +
@@ -371,6 +377,7 @@ function renderToday(keepScroll) {
   }
 
   html += '<button class="ghost" id="invite">' + T('💌 邀請大家一起讀（發邀請圖卡）') + '</button>' +
+    '<button class="plain" id="qrInvite">' + T('📱 QR 碼當面邀請') + '</button>' +
     '<button class="plain" id="pickShare">' + T('把進度卡發到其他群組或朋友') + '</button>' +
     '<button class="plain" id="install">' + T('📲 把這個計畫加到手機主畫面') + '</button>';
   view(html, keepScroll);
@@ -399,12 +406,16 @@ function renderToday(keepScroll) {
   $$('[data-d]').forEach(function (bt) { bt.onclick = function () { checkIn(bt.dataset.d, true); }; });
   if ($('remind')) $('remind').onclick = function () { send(reminderCard()); };
   if ($('copyBoard')) $('copyBoard').onclick = function () { copyText(boardText()); };
+  if ($('shotBoard')) $('shotBoard').onclick = function () { saveImage(document.querySelector('.board'), S.plan.title); };
+  if ($('projBoard')) $('projBoard').onclick = projectBoard;
+  $('qrInvite').onclick = showQr;
   if ($('shareDone')) $('shareDone').onclick = function () { send(finishCard()); };
   if ($('again')) $('again').onclick = function () { F = null; go('new=1&from=' + S.plan.id); };
   $('invite').onclick = function () { shareInvite(); };
   $('pickShare').onclick = function () { pick(progressCard(), false); };
-  $('install').onclick = installHelp;
+  $('install').onclick = function () { startInstall(S.plan); };
   if (PARAMS.get('invite')) { PARAMS.delete('invite'); try { history.replaceState(null, '', '?' + PARAMS.toString()); } catch (e) { } inviteNudge(); }
+  else autoTour('plan');
 }
 /** 打卡：畫面先變（樂觀更新），背景再存；失敗就還原 */
 function checkIn(date, isMakeUp) {
@@ -513,7 +524,7 @@ function renderSched(keepScroll) {
   html += S.sched.map(function (d) {
     var c = mine[d.date], cls = d.date < S.today ? 'past' : d.date === S.today ? 'now' : '';
     var st = c ? (c.late ? '☑️' : '✅') : d.date <= S.today ? '<button class="mini" data-d="' + d.date + '">' + (d.date === S.today ? T('讀完了') : T('補讀')) + '</button>' : '';
-    var link = d.bc && d.bc.length ? ' <a class="vlink" href="' + bibleLink(d.bc[0][0], d.bc[0][1]) + '" target="_blank" rel="noopener" aria-label="' + T('讀經文') + '">📖</a>' : d.links && d.links[0] ? ' <a class="vlink" href="' + esc(d.links[0].u) + '" target="_blank" rel="noopener">📄</a>' : '';
+    var mu = mainLink(S.plan, d), link = mu ? ' <a class="vlink" href="' + esc(mu) + '" target="_blank" rel="noopener" aria-label="' + T('讀經文') + '">' + (d.bc && d.bc.length ? '📖' : '📄') + '</a>' : '';
     return '<div class="row ' + cls + '" ' + (d.date === S.today ? 'id="nowRow"' : '') + '><span class="d">' + wdLabel(d.date) + '</span><span class="lbl">' + esc(d.label) + (passLabel(d, S.plan) ? ' <span class="muted small">' + passLabel(d, S.plan) + '</span>' : '') + link + '</span><span>' + st + '</span></div>';
   }).join('');
   html += '</div>';
@@ -527,16 +538,17 @@ function renderSched(keepScroll) {
 function renderMembers(keepScroll) {
   var rows = S.members.map(function (m) { var st = personalStats(S.plan, S.sched, S.checks, m.userId, S.today); return { m: m, st: st }; })
     .sort(function (a, b) { return b.st.done - a.st.done || b.st.streak - a.st.streak; });
-  var html = planTop() + planTabs('members') + '<div class="card"><h2>' + T('成員（{n} 人）', { n: S.members.length }) + '</h2>';
+  var html = planTop() + planTabs('members') + '<div class="card members-card"><h2>' + T('成員（{n} 人）', { n: S.members.length }) + '</h2>';
   html += rows.map(function (x) {
     return '<div class="row"><div><b>' + esc(x.m.name) + (x.m.userId === S.me.userId ? T('（我）') : '') + '</b><div class="muted small">' + T('已讀 {d} 天・{p}%', { d: x.st.done, p: x.st.pct }) + (x.st.passTotal > 1 ? T('・{n} 遍', { n: x.st.passes }) : '') + (x.st.streak ? T('・連續 {n} 天 🔥', { n: x.st.streak }) : '') + '</div></div>' +
       (x.m.userId === S.me.userId ? '<button class="mini" id="rename">' + T('改名字') + '</button>' : S.me.canManage ? '<button class="mini danger" data-rm="' + esc(x.m.userId) + '" data-n="' + esc(x.m.name) + '">' + T('移除') + '</button>' : '') + '</div>';
   }).join('');
-  html += '<button class="plain" id="copyAll">' + T('📋 複製全部進度') + '</button></div><button class="ghost" id="invite">' + T('💌 邀請更多人一起讀') + '</button>';
+  html += '<div class="two no-shot"><button class="plain" id="copyAll">' + T('📋 複製全部進度') + '</button><button class="plain" id="shotAll">' + T('🖼 存成圖片') + '</button></div></div><button class="ghost" id="invite">' + T('💌 邀請更多人一起讀') + '</button>';
   if (S.plan.creatorId !== S.me.userId) html += '<button class="link danger" id="leave">' + T('退出這個計畫') + '</button>';
   view(html, keepScroll);
   bindPlanChrome();
   $('invite').onclick = function () { shareInvite(); };
+  $('shotAll').onclick = function () { saveImage(document.querySelector('.members-card'), S.plan.title + '-' + T('成員')); };
   $('copyAll').onclick = function () {
     copyText([S.plan.title + ' ' + wdLabel(S.today)].concat(rows.map(function (x, i) { return (i + 1) + '. ' + x.m.name + ' ' + T('已讀 {d} 天・{p}%', { d: x.st.done, p: x.st.pct }) + (x.st.streak ? T('・連續 {n} 天 🔥', { n: x.st.streak }) : ''); })).join('\n'));
   };
@@ -627,7 +639,7 @@ function renderEdit(plan) {
         '<div class="line"><span class="lab">' + T('到') + '</span><select data-r="' + i + '" data-w="tb" aria-label="' + T('到哪一卷') + '">' + bookOptions(r.to[0]) + '</select><select data-r="' + i + '" data-w="tc" aria-label="' + T('到哪一章') + '">' + chapterOptions(r.to[0], r.to[1]) + '</select></div></div>';
     }).join('') + '<button type="button" class="plain" id="addRange">' + T('＋ 再加一段範圍') + '</button>';
   } else if (f.kind === 'book') {
-    html += '<label class="f" for="book">' + T('書報名稱') + '</label><input id="book" maxlength="80" placeholder="' + T('例：神話語的職事') + '" value="' + esc(c.book) + '">' +
+    html += '<label class="f" for="book">' + T('書報名稱') + ' <span class="muted">' + T('輸入名稱會自動找網上連結') + '</span></label><input id="book" maxlength="80" placeholder="' + T('例：彼得前書生命讀經') + '" value="' + esc(c.book) + '"><div id="sugBox">' + suggestHtml() + '</div>' +
       '<label class="f" for="items">' + T('篇目') + ' <span class="muted">' + T('一行一篇，後面可以接網址') + '</span></label><textarea id="items" rows="7" placeholder="' + esc(T('第一篇 神的經綸 https://…\n第二篇 …')) + '">' + esc(itemsToText(c.items)) + '</textarea>' +
       '<div class="hint">' + T('從 full-time-growing 的書報計畫邀請時，篇目和網址會自動帶入。') + '</div>';
   } else {
@@ -641,6 +653,9 @@ function renderEdit(plan) {
     (f.kind !== 'custom' && c.pace !== 'perDay' ? '<div><label class="f" for="end">' + T('結束日') + '</label><input id="end" type="date" value="' + esc(f.end) + '"></div>' :
       f.kind !== 'custom' ? '<div><label class="f" for="perDay">' + T('每天{u}數', { u: unit }) + '</label><input id="perDay" type="number" inputmode="numeric" min="1" max="200" value="' + c.perDay + '"></div>' : '<div></div>') + '</div>';
   html += '<label class="f">' + T('休息日') + ' <span class="muted">' + T('這幾天不排進度') + '</span></label><div class="chips" id="rest">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<button type="button" data-w="' + i + '" class="' + (c.rest.indexOf(i) >= 0 ? 'on' : '') + '">' + (LANG === 'en' ? (i === 0 ? "Lord's Day" : RT_WD_EN[i]) : (i === 0 ? '主日' : '週' + RT_WD.charAt(i))) + '</button>'; }).join('') + '</div>';
+  var srcOpts = SOURCES.filter(function (x) { return x.for === 'all' || x.for === f.kind; }), srcSel = Array.isArray(c.sources) ? c.sources : defaultSources(f.kind);
+  if (srcOpts.length && f.kind !== 'custom') html += '<label class="f">' + T('📚 參考連結') + ' <span class="muted">' + T('勾選的連結會放在每天的打卡頁和群組卡片，自動指到當天的書卷章節') + '</span></label><div class="srcs" id="srcs">' +
+    srcOpts.map(function (x) { return '<button type="button" data-src="' + x.id + '" class="' + (srcSel.indexOf(x.id) >= 0 ? 'on' : '') + '"><b>' + x.icon + ' ' + esc(LANG === 'en' ? x.en : x.zh) + '</b><small>' + esc(x.site) + ' · ' + (x.per === 'chapter' ? T('到當天的章') : x.per === 'book' ? T('到當天的書卷') : T('網站首頁')) + '</small></button>'; }).join('') + '</div>';
   html += '<div class="preview" id="preview" aria-live="polite"></div></div>';
 
   html += '<div class="card"><label class="f" style="margin-top:0" for="title">' + T('計畫名稱') + '</label><input id="title" maxlength="40" placeholder="' + T('例：彼得書信讀十遍') + '" value="' + esc(f.title) + '">' +
@@ -687,9 +702,17 @@ function renderEdit(plan) {
     return s;
   }
   preview();
-  $app.oninput = function (e) { if (e.target.matches('input,textarea') && e.target.id !== 'qText') preview(); };
-  $$('#kind [data-k]').forEach(function (b) { b.onclick = function () { collect(); f.kind = b.dataset.k; renderEdit(plan); }; });
+  var bindSug = function () {
+    $$('[data-sug]').forEach(function (b) { b.onclick = function () { collect(); c.link = SUG.list[+b.dataset.sug].url; var li = $('link'); if (li) li.value = c.link; toast(T('已設為讀的內容網址')); }; });
+    $$('[data-sug-ls]').forEach(function (b) { b.onclick = function () { collect(); applyLifeStudy(c); renderEdit(plan); toast(T('每一篇都連到網上生命讀經了')); }; });
+  };
+  var reSug = function () { var box = $('sugBox'); if (box) { box.innerHTML = suggestHtml(); bindSug(); } };
+  bindSug();
+  if ($('book') && c.book && !SUG.list && !SUG.busy) suggestFor(c.book, reSug);
+  $app.oninput = function (e) { if (e.target.id === 'book') suggestFor(e.target.value, reSug); if (e.target.matches('input,textarea') && e.target.id !== 'qText') preview(); };
+  $$('#kind [data-k]').forEach(function (b) { b.onclick = function () { collect(); if (f.kind !== b.dataset.k) delete c.sources; f.kind = b.dataset.k; renderEdit(plan); }; });
   $$('#pace [data-v]').forEach(function (b) { b.onclick = function () { collect(); c.pace = b.dataset.v; renderEdit(plan); }; });
+  $$('#srcs [data-src]').forEach(function (b) { b.onclick = function () { var cur = Array.isArray(c.sources) ? c.sources.slice() : defaultSources(f.kind), id = b.dataset.src, i = cur.indexOf(id); if (i >= 0) cur.splice(i, 1); else cur.push(id); c.sources = SOURCE_IDS.filter(function (x) { return cur.indexOf(x) >= 0; }); b.classList.toggle('on'); }; });
   $$('#rest [data-w]').forEach(function (b) { b.onclick = function () { var w = +b.dataset.w, i = c.rest.indexOf(w); if (i >= 0) c.rest.splice(i, 1); else c.rest.push(w); b.classList.toggle('on'); preview(); }; });
   $$('#theme [data-t]').forEach(function (b) { b.onclick = function () { f.theme = b.dataset.t; $$('#theme .swatch').forEach(function (x) { x.classList.toggle('on', x === b); }); setBrand({ theme: f.theme }); var ci = $('coverImg'); if (ci && (F._cover === '' || (F._cover === undefined && !(plan && plan.coverV)))) ci.src = defaultCover(f.theme); }; });
   $$('[data-pre]').forEach(function (b) { b.onclick = function () { collect(); var p = PRESETS[+b.dataset.pre]; c.ranges = p[1].map(function (x) { return { from: [x[0], x[1]], to: [x[2], x[3]] }; }); if (!f.title) f.title = T(p[0]); renderEdit(plan); }; });
@@ -747,6 +770,7 @@ function renderEdit(plan) {
       else { S = null; go('p=' + j.planId + '&invite=1'); }
     }).catch(function (e) { btn.disabled = false; btn.textContent = editing ? T('儲存') : T('建立並邀請大家'); toast(e.message); });
   };
+  setTimeout(function () { autoTour('edit'); }, 300);
   if ($('toggleOpen')) $('toggleOpen').onclick = function () { api('setOpen', { planId: plan.id, open: !plan.open }).then(function (j) { keep(j); F = null; renderEdit(S.plan); toast(S.plan.open ? T('已開放加入') : T('已關閉加入')); }).catch(function (e) { toast(e.message); }); };
   if ($('again')) $('again').onclick = function () { F = null; go('new=1&from=' + plan.id); };
   if ($('del')) $('del').onclick = function () {
@@ -787,9 +811,10 @@ function shrinkImage(file, max) {
 function TX(text, o) { var x = { type: 'text', text: String(text), wrap: true }; for (var k in o || {}) x[k] = o[k]; return x; }
 function cardDay() { var b = todayBoard(S.plan, S.sched, S.checks, S.members, S.today); return b.day || S.sched.filter(function (d) { return d.date >= S.today; })[0] || S.sched[S.sched.length - 1]; }
 function readBtn(day, color) {
-  if (day && day.bc && day.bc.length) return { type: 'button', style: 'link', height: 'sm', color: color, action: { type: 'uri', label: T('📖 讀今天的經文'), uri: bibleLink(day.bc[0][0], day.bc[0][1]) } };
-  if (day && day.links && day.links[0]) return { type: 'button', style: 'link', height: 'sm', color: color, action: { type: 'uri', label: T('📄 打開今天的內容'), uri: day.links[0].u } };
-  return null;
+  var u = day && mainLink(S.plan, day);
+  if (!u) return null;
+  var chap = dayLinks(S.plan, day).some(function (x) { return x.src.per === 'chapter'; });
+  return { type: 'button', style: 'link', height: 'sm', color: color, action: { type: 'uri', label: chap ? T('📖 讀今天的經文') : T('📄 打開今天的內容'), uri: u } };
 }
 function bubble(body, buttons, size) {
   return { type: 'bubble', size: size || 'giga', body: { type: 'box', layout: 'vertical', paddingAll: '20px', backgroundColor: '#FFFDF9', contents: body },
@@ -950,17 +975,6 @@ function afterReport() {
     toast(b.done.length === b.total ? T('全員到齊！已發到群組 🎉') : T('已經把進度卡發到群組了 🙌'));
   }).catch(function () { toast(T('記下來了 🙌')); });
 }
-function installHelp() {
-  var ua = navigator.userAgent, url = location.origin + location.pathname + '?p=' + S.plan.id + '&install=1&n=' + encodeURIComponent(S.plan.title);
-  var how = /iPhone|iPad/.test(ua) ? T('用 Safari 打開下面的網址，按下方「分享」→「加入主畫面」。') : T('用 Chrome 打開下面的網址，按右上角「⋮」→「加到主畫面」（或「安裝應用程式」）。');
-  var m = modal('<h2>' + T('加到手機主畫面') + '</h2><p class="muted">' + how + T('之後點圖示就直接打開「{t}」。', { t: esc(S.plan.title) }) + '</p><input readonly value="' + esc(url) + '" id="instUrl" aria-label="URL"><button class="big" id="instCopy">' + T('複製網址') + '</button><button class="link" data-close>' + T('關閉') + '</button>');
-  m.querySelector('#instCopy').onclick = function () { copyText(url); };
-  if (!DEMO && window.liff && liff.isInClient && liff.isInClient()) {
-    m.querySelector('#instCopy').insertAdjacentHTML('afterend', '<button class="plain" id="instOpen">' + T('用手機瀏覽器打開') + '</button>');
-    m.querySelector('#instOpen').onclick = function () { liff.openWindow({ url: url, external: true }); };
-  }
-}
-
 /* ================= full-time-growing 連結（交接登入） ================= */
 function renderLinked() {
   view('<div class="linked">' + loading() + '</div>');
@@ -990,28 +1004,13 @@ function renderMyData() {
   }).catch(fail);
 }
 
-/* ================= 使用說明 ================= */
-function maybeTour() {
-  var seen = 0; try { seen = +localStorage.getItem('rt.tour') || 0; } catch (e) { }
-  if (PARAMS.has('notour') || seen >= TOUR_VERSION) return;
-  var steps = seen ? tourSteps().filter(function (s) { return s.since > seen; }) : tourSteps();
-  if (steps.length) showTour(0, steps, !!seen);
-}
-function showTour(i, steps, isNew) {
-  steps = steps || tourSteps();
-  var s = steps[i], m = modal('<div class="tour-ill">' + s.ill + '</div>' + (isNew ? '<div class="center"><span class="chip">' + T('新功能') + '</span></div>' : '') + '<h2 class="center">' + esc(s.t) + '</h2><p class="muted center">' + esc(s.d) + '</p>' +
-    '<div class="tour-dots">' + steps.map(function (_, k) { return '<span class="' + (k === i ? 'on' : '') + '"></span>'; }).join('') + '</div>' +
-    '<button class="big" id="tNext">' + (i < steps.length - 1 ? T('下一步') : T('開始使用')) + '</button>' + (i < steps.length - 1 ? '<button class="link" id="tSkip">' + T('略過') + '</button>' : ''));
-  var done = function () { try { localStorage.setItem('rt.tour', TOUR_VERSION); } catch (e) { } m.remove(); };
-  m.querySelector('#tNext').onclick = function () { m.remove(); if (i < steps.length - 1) showTour(i + 1, steps, isNew); else done(); };
-  if (m.querySelector('#tSkip')) m.querySelector('#tSkip').onclick = done;
-}
-
 /* ================= 啟動 ================= */
 function boot() {
   document.title = appName();
   if (DEMO) { demoInit(); route(); return; }
   if (PARAMS.get('ho')) { route(); return; } // 交接要先登入
+  setTimeout(checkUpdate, 4000);
+  if (PARAMS.has('install')) { route(); return; } // 安裝頁不用登入
   if (getSession()) { route(); loadLiff().catch(function () { }); return; } // 有通行證：馬上顯示，LIFF 背景載入
   loadLiff().then(function () {
     if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }

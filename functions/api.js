@@ -230,7 +230,8 @@ function buildSchedule(plan) {
       i: out.length, date: dates[i], label: sliceLabel(kind, sl), pass: sl[0].p, pass2: sl[sl.length - 1].p,
       n: x.n || sl.length,
       links: kind === 'book' ? sl.filter(function (u) { return u.u; }).map(function (u) { return { t: u.t, u: u.u }; }) : [],
-      bc: kind === 'bible' ? sl.slice(0, 40).map(function (u) { return [u.b, u.c]; }) : []
+      bc: kind === 'bible' ? sl.slice(0, 40).map(function (u) { return [u.b, u.c]; }) : [],
+      ti: kind === 'book' ? sl.slice(0, 20).map(function (u) { return [u.i, u.t, u.u || '']; }) : []
     });
   });
   return out;
@@ -435,6 +436,83 @@ function parsePlanText(text, today) {
   return d;
 }
 
+/* ---------- 參考連結：建立者勾選，每天的打卡頁自動指向當天的進度 ---------- */
+/** bibleread.online（英文恢復本＋註解）的書卷網址代稱 */
+var RV_SLUGS = 'genesis,exodus,leviticus,numbers,deuteronomy,joshua,judges,ruth,first-samuel,second-samuel,first-kings,second-kings,first-chronicles,second-chronicles,ezra,nehemiah,esther,job,psalms,proverbs,ecclesiastes,song-of-songs,isaiah,jeremiah,lamentations,ezekiel,daniel,hosea,joel,amos,obadiah,jonah,micah,nahum,habakkuk,zephaniah,haggai,zechariah,malachi,the-gospel-according-to-matthew,the-gospel-according-to-mark,the-gospel-according-to-luke,the-gospel-according-to-john,the-acts-of-the-apostles,the-epistle-of-paul-to-the-romans,the-first-epistle-of-paul-to-the-corinthians,the-second-epistle-of-paul-to-the-corinthians,the-epistle-of-paul-to-the-galatians,the-epistle-of-paul-to-the-ephesians,the-epistle-of-paul-to-the-philippians,the-epistle-of-paul-to-the-colossians,the-first-epistle-of-paul-to-the-thessalonians,the-second-epistle-of-paul-to-the-thessalonians,the-first-epistle-of-paul-to-timothy,the-second-epistle-of-paul-to-timothy,the-epistle-of-paul-to-titus,the-epistle-of-paul-to-philemon,the-epistle-to-the-hebrews,the-epistle-of-james,the-first-epistle-of-peter,the-second-epistle-of-peter,the-first-epistle-of-john,the-second-epistle-of-john,the-third-epistle-of-john,the-epistle-of-jude,revelation'.split(',');
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+/**
+ * per：chapter＝每一章一個連結（指到當天的章）、book＝每卷書一個連結、site＝固定網址
+ * for：bible 聖經計畫可選、book 書報計畫可選、all 都可選
+ */
+var SOURCES = [
+  { id: 'twgbr', per: 'chapter', for: 'bible', icon: '📖', zh: '聖經恢復本', en: 'Recovery Version (Chinese)', site: 'line.twgbr.org',
+    url: function (b, c) { return 'https://line.twgbr.org/recoveryversion/bible/' + pad2(b + 1) + '.html#C' + c + BOOKS_EN[b][0]; } },
+  { id: 'lifestudy', per: 'book', for: 'bible', icon: '📗', zh: '生命讀經', en: 'Life-study (Chinese)', site: 'line.twgbr.org/life-study',
+    url: function (b) { return 'https://line.twgbr.org/life-study/' + (b + 1) + '.html'; } },
+  { id: 'rven', per: 'chapter', for: 'bible', icon: '📘', zh: '英文恢復本＋註解', en: 'Recovery Version + footnotes', site: 'bibleread.online',
+    url: function (b, c) { return 'https://bibleread.online/bible/' + RV_SLUGS[b] + '/' + c + '/'; } },
+  { id: 'interlinear', per: 'chapter', for: 'bible', icon: '🔤', zh: '原文聖經', en: 'Original-language Bible', site: 'interlinear-bible-bcq.pages.dev',
+    url: function (b, c) { return bibleLink(b, c); } },
+  { id: 'rvtw', per: 'site', for: 'bible', icon: '🌐', zh: '網上聖經恢復本', en: 'Online Recovery Version', site: 'recoveryversion.com.tw', url: function () { return 'https://recoveryversion.com.tw/'; } },
+  { id: 'lsmlife', per: 'site', for: 'all', icon: '📚', zh: '網上生命讀經', en: 'Online Life-study', site: 'lsmchinese.org', url: function () { return 'https://lsmchinese.org/lifestudy/index.html'; } },
+  { id: 'lsmbooks', per: 'site', for: 'book', icon: '📚', zh: '網上圖書', en: 'Online ministry books', site: 'lsmchinese.org', url: function () { return 'https://lsmchinese.org/books/index.html'; } },
+  { id: 'crystal', per: 'site', for: 'book', icon: '💎', zh: '結晶讀經', en: 'Crystallization-study', site: 'lsmchinese.org', url: function () { return 'https://lsmchinese.org/crystal/index.html'; } },
+  { id: 'digest', per: 'site', for: 'book', icon: '🎧', zh: '職事文摘多媒體資源', en: 'Ministry Digest media', site: 'ministrydigest.twgbr.org', url: function () { return 'https://ministrydigest.twgbr.org/'; } },
+  { id: 'mbooks', per: 'site', for: 'all', icon: '📕', zh: 'Ministry Books（英文書報）', en: 'Ministry Books (English)', site: 'ministrybooks.org', url: function () { return 'https://www.ministrybooks.org/'; } },
+];
+var SOURCE_IDS = SOURCES.map(function (s) { return s.id; });
+/** 沒設定過的計畫（包括以前建立的）自動用這組 */
+function defaultSources(kind) { return kind === 'bible' ? ['twgbr', 'lifestudy', 'interlinear'] : []; }
+function planSources(plan) {
+  var s = plan && plan.cfg && plan.cfg.sources;
+  var ids = Array.isArray(s) ? s : defaultSources(plan && plan.kind);
+  return SOURCES.filter(function (x) { return ids.indexOf(x.id) >= 0 && (x.for === 'all' || x.for === plan.kind); });
+}
+/** 一天的參考連結：[{ src, label, url }]，聖經按章、生命讀經按書卷、網站只放一次 */
+function dayLinks(plan, day) {
+  var out = [], bc = (day && day.bc) || [], books = [];
+  bc.forEach(function (x) { if (books.indexOf(x[0]) < 0) books.push(x[0]); });
+  var lsb = plan.kind === 'book' ? lifeStudyBook(plan) : -1;
+  if (lsb >= 0) {
+    var ls = SOURCES.filter(function (x) { return x.id === 'lifestudy'; })[0];
+    ((day && day.ti) || []).filter(function (x) { return !x[2]; }).slice(0, 8).forEach(function (x) { out.push({ src: ls, label: x[1], url: lifeStudyMsgUrl(lsb, messageNo(x[1], x[0])) }); });
+  }
+  planSources(plan).forEach(function (s) {
+    if (s.per === 'chapter') bc.slice(0, 8).forEach(function (x) { out.push({ src: s, label: bookShort(x[0]) + ' ' + x[1], url: s.url(x[0], x[1]) }); });
+    else if (s.per === 'book') books.slice(0, 4).forEach(function (b) { out.push({ src: s, label: bookFull(b), url: s.url(b) }); });
+    else out.push({ src: s, label: '', url: s.url() });
+  });
+  return out;
+}
+/** 當天最主要的一個連結（給圖卡按鈕、日程小圖示用） */
+function mainLink(plan, day) {
+  var l = dayLinks(plan, day).filter(function (x) { return x.src.per === 'chapter' || (plan.kind === 'book' && x.src.id === 'lifestudy'); })[0];
+  if (l) return l.url;
+  if (day && day.links && day.links[0]) return day.links[0].u;
+  if (plan.cfg && plan.cfg.link) return plan.cfg.link;
+  var any = dayLinks(plan, day)[0];
+  return any ? any.url : '';
+}
+
+/* ---------- 生命讀經書報：自動連到臺灣福音書房網上生命讀經的每一篇 ---------- */
+/** 書報名稱像「彼得前書生命讀經」→ 書卷索引；不是就回傳 -1 */
+function lifeStudyBook(plan) {
+  var name = String((plan.cfg && plan.cfg.book) || plan.title || '');
+  var m = /(.+?)\s*生命讀經/.exec(name) || /Life-?study of\s+(.+)/i.exec(name);
+  if (!m) return -1;
+  var n = m[1].replace(/[《》〈〉「」\s]/g, '');
+  var b = bookIndexOfName(n);
+  if (b < 0) for (var i = 0; i < BOOKS.length; i++) if (n.indexOf(BOOKS[i][0]) >= 0) { b = i; break; }
+  return b;
+}
+/** 篇名裡的第幾篇；找不到用順序 */
+function messageNo(title, idx) {
+  var m = /第\s*([一二三四五六七八九十百零〇兩\d]+)\s*篇/.exec(title || '') || /^\s*(\d+)/.exec(title || '') || /message\s*(\d+)/i.exec(title || '');
+  var n = m ? cnToNum(m[1]) : NaN;
+  return n >= 1 ? n : idx + 1;
+}
+function lifeStudyMsgUrl(b, n) { return 'https://line.twgbr.org/life-study/' + (b + 1) + (n > 1 ? '_' + n : '') + '.html'; }
+
 /* ============================================================
    聖經書報共同追求打卡平台 — Cloudflare Pages Function 後端（/api）
    build.sh 把 src/shared.js＋這個檔案組成 functions/api.js；資料存在 D1（綁定名稱 DB，結構見 migrations/）
@@ -532,6 +610,7 @@ function cleanCfg(kind, c) {
   }
   out.link = cleanUrl(c.link);
   out.roster = (Array.isArray(c.roster) ? c.roster : []).map(function (x) { return str(x, 20); }).filter(Boolean).slice(0, 200);
+  if (Array.isArray(c.sources)) out.sources = SOURCE_IDS.filter(function (x) { return c.sources.indexOf(x) >= 0; }); // 沒設定就用預設（以前建立的計畫也一樣）
   out.autoPost = ['firstLast', 'off'].indexOf(c.autoPost) >= 0 ? c.autoPost : 'always'; // 預設：每個人讀完都發最新進度卡
   out.src = str(c.src, 40);
   return out;
@@ -680,6 +759,120 @@ async function myData(env, user) {
 }
 
 
+
+/* ---------- 後台管理：建立者管自己建立的計畫；平台管理員管全部 ---------- */
+async function adminPlans(env, user) {
+  var admin = await isAdmin(env, user.userId), today = todayStr(), week = taipeiDate(-6);
+  var sel = 'SELECT p.*, (SELECT COUNT(*) FROM members m WHERE m.plan_id = p.id) AS mcount, (SELECT COUNT(*) FROM checks c WHERE c.plan_id = p.id) AS ccount, ' +
+    '(SELECT COUNT(*) FROM checks c WHERE c.plan_id = p.id AND c.date = ?) AS tcount, (SELECT MAX(at) FROM checks c WHERE c.plan_id = p.id) AS last_at FROM plans p';
+  var r = admin ? await env.DB.prepare(sel + ' ORDER BY p.created DESC').bind(today).all()
+    : await env.DB.prepare(sel + ' WHERE p.creator_id = ? ORDER BY p.created DESC').bind(today, user.userId).all();
+  var plans = (r.results || []).map(function (x) {
+    var p = rowToPlan(x), sched = buildSchedule(p), end = scheduleEnd(sched, p), days = sched.length, m = x.mcount || 0;
+    var status = !p.open ? 'closed' : today < p.start ? 'upcoming' : today > end ? 'ended' : 'active';
+    return { id: p.id, title: p.title, tag: p.tag, kind: p.kind, scope: planScope(p), creator: p.creator, creatorId: p.creatorId, start: p.start, end: end, open: p.open, theme: p.theme,
+      members: m, checks: x.ccount || 0, today: x.tcount || 0, todayScheduled: sched.some(function (d) { return d.date === today; }), days: days,
+      pct: m && days ? Math.min(100, Math.round((x.ccount || 0) / (m * days) * 100)) : 0, lastAt: x.last_at || '', status: status, created: p.created };
+  });
+  var stats = null;
+  if (admin) {
+    var rs = await env.DB.batch([
+      env.DB.prepare('SELECT COUNT(*) AS n FROM people'),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM checks'),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM checks WHERE date = ?').bind(today),
+      env.DB.prepare('SELECT COUNT(*) AS n FROM checks WHERE date >= ?').bind(week),
+      env.DB.prepare('SELECT COUNT(DISTINCT uid) AS n FROM checks WHERE date >= ?').bind(week),
+    ]);
+    var n = function (i) { return rs[i].results && rs[i].results[0] ? rs[i].results[0].n : 0; };
+    stats = { plans: plans.length, active: plans.filter(function (p) { return p.status === 'active'; }).length, users: n(0), checks: n(1), today: n(2), week: n(3), weekUsers: n(4) };
+  }
+  return { admin: admin, plans: plans, stats: stats, today: today };
+}
+function taipeiDate(offsetDays) { return new Date(Date.now() + 8 * 3600e3 + (offsetDays || 0) * 864e5).toISOString().slice(0, 10); }
+async function adminBatch(env, user, ids, op) {
+  if (!Array.isArray(ids) || !ids.length) throw bad('請先勾選計畫');
+  if (['open', 'close', 'delete'].indexOf(op) < 0) throw bad('未知的動作');
+  var done = 0;
+  for (var i = 0; i < Math.min(ids.length, 200); i++) {
+    var plan = await findPlan(env, ids[i]);
+    await needManage(env, user, plan);
+    if (op === 'delete') await env.DB.batch(['covers', 'checks', 'members'].map(function (t) { return env.DB.prepare('DELETE FROM ' + t + ' WHERE plan_id = ?').bind(plan.id); }).concat([env.DB.prepare('DELETE FROM plans WHERE id = ?').bind(plan.id)]));
+    else await env.DB.prepare('UPDATE plans SET open = ? WHERE id = ?').bind(op === 'open' ? 1 : 0, plan.id).run();
+    done++;
+  }
+  return done;
+}
+function envAdmins(env) { return String(env.ADMIN_LINE_USER_IDS || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+async function adminUsers(env, user) {
+  if (!(await isAdmin(env, user.userId))) throw bad('只有平台管理員可以看');
+  var rs = await env.DB.batch([
+    env.DB.prepare('SELECT p.uid, p.name, p.line_name, p.updated, (SELECT COUNT(*) FROM members m WHERE m.uid = p.uid) AS plans, (SELECT COUNT(*) FROM checks c WHERE c.uid = p.uid) AS checks, (SELECT MAX(at) FROM checks c WHERE c.uid = p.uid) AS last_at, (SELECT COUNT(*) FROM plans x WHERE x.creator_id = p.uid) AS created FROM people p ORDER BY last_at DESC'),
+    env.DB.prepare('SELECT uid FROM admins'),
+  ]);
+  var table = (rs[1].results || []).map(function (x) { return x.uid; }), fixed = envAdmins(env);
+  return { me: user.userId, users: (rs[0].results || []).map(function (x) {
+    return { userId: x.uid, name: x.name || '', lineName: x.line_name || '', plans: x.plans || 0, checks: x.checks || 0, created: x.created || 0, lastAt: x.last_at || '', seen: x.updated || '',
+      admin: fixed.indexOf(x.uid) >= 0 || table.indexOf(x.uid) >= 0, fixedAdmin: fixed.indexOf(x.uid) >= 0 };
+  }) };
+}
+async function setAdmin(env, user, uid, on) {
+  if (!(await isAdmin(env, user.userId))) throw bad('只有平台管理員可以設定');
+  uid = str(uid, 60);
+  if (!uid) throw bad('缺少使用者');
+  if (!on && envAdmins(env).indexOf(uid) >= 0) throw bad('這位管理員寫在網站設定裡，要在 Cloudflare 改');
+  if (!on && uid === user.userId) throw bad('不能取消自己的管理員');
+  if (on) {
+    var p = await env.DB.prepare('SELECT name, line_name FROM people WHERE uid = ?').bind(uid).first();
+    if (!p) throw bad('找不到這位使用者');
+    await env.DB.prepare('INSERT OR REPLACE INTO admins (uid, name) VALUES (?, ?)').bind(uid, p.name || p.line_name || '').run();
+  } else await env.DB.prepare('DELETE FROM admins WHERE uid = ?').bind(uid).run();
+  ADMIN_CACHE = {};
+}
+
+
+/* ---------- 書報：依名稱自動找網上連結（網上生命讀經、lsmchinese 網上圖書） ---------- */
+async function cachedText(url) {
+  var cache = typeof caches !== 'undefined' ? caches.default : null, key = new Request(url);
+  if (cache) { var hit = await cache.match(key); if (hit) return hit.text(); }
+  var res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; ReadTogetherBot/1.0)' }, signal: AbortSignal.timeout(10000) });
+  if (!res.ok) throw new Error('fetch ' + res.status);
+  var text = await res.text();
+  if (cache) await cache.put(key, new Response(text, { headers: { 'cache-control': 'public, max-age=86400', 'content-type': 'text/html; charset=utf-8' } }));
+  return text;
+}
+function anchors(html, base) {
+  var out = [], re = /<a\b[^>]*href\s*=\s*["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi, m;
+  while ((m = re.exec(html))) { var t = htmlToText(m[2]).replace(/\s+/g, ''); try { if (t) out.push({ t: t, u: new URL(m[1], base).href }); } catch (e) { } }
+  return out;
+}
+function normTitle(s) { return String(s || '').replace(/[《》〈〉「」『』\s·・:：,，.。()（）\-—]/g, '').toLowerCase(); }
+async function suggestLinks(env, title) {
+  title = str(title, 80);
+  if (title.length < 2) return { suggestions: [], lifeStudy: null };
+  var out = [], key = normTitle(title), lifeStudy = null;
+  var b = lifeStudyBook({ cfg: { book: title } });
+  if (b >= 0) {
+    var count = 0;
+    try { var h = await cachedText('https://line.twgbr.org/life-study/' + (b + 1) + '.html'), re = new RegExp('/life-study/' + (b + 1) + '_(\\d+)\\.html', 'g'), m; while ((m = re.exec(h))) count = Math.max(count, +m[1]); } catch (e) { }
+    lifeStudy = { book: b, name: BOOKS[b][0] + '生命讀經', count: count };
+    out.push({ title: BOOKS[b][0] + '生命讀經', url: 'https://line.twgbr.org/life-study/' + (b + 1) + '.html', site: 'line.twgbr.org', perMessage: true });
+    try {
+      var li = anchors(await cachedText('https://lsmchinese.org/lifestudy/index.html'), 'https://lsmchinese.org/lifestudy/index.html');
+      var hit = li.filter(function (a) { return a.t === BOOKS[b][0] && /-idx\.html$/.test(a.u); })[0];
+      if (hit) out.push({ title: BOOKS[b][0] + '生命讀經（網上生命讀經）', url: hit.u, site: 'lsmchinese.org' });
+    } catch (e) { }
+  }
+  try {
+    var books = anchors(await cachedText('https://lsmchinese.org/books/index.html'), 'https://lsmchinese.org/books/index.html').filter(function (a) { return /\/books\/[\d-]+\.html$/.test(a.u); });
+    var scored = books.map(function (a) {
+      var t = normTitle(a.t), sc = t === key ? 100 : t.indexOf(key) >= 0 ? 70 - (t.length - key.length) : key.indexOf(t) >= 0 && t.length >= 3 ? 50 - (key.length - t.length) : 0;
+      return { a: a, sc: sc };
+    }).filter(function (x) { return x.sc > 0; }).sort(function (x, y) { return y.sc - x.sc; }).slice(0, 5);
+    scored.forEach(function (x) { out.push({ title: x.a.t, url: x.a.u, site: 'lsmchinese.org' }); });
+  } catch (e) { }
+  return { suggestions: out, lifeStudy: lifeStudy };
+}
+
 /* ---------- 快速建立：貼文字、網址或圖片，AI 辨識讀經資訊（Workers AI，綁定 AI；沒有綁定就只用文字規則） ---------- */
 var AI_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 function htmlToText(h) {
@@ -825,6 +1018,11 @@ export async function onRequestPost(ctx) {
         case 'unreport': plan = await P(); var d = ymdOf(req.date); if (!d) throw bad('日期不對');
           await env.DB.prepare('DELETE FROM checks WHERE plan_id = ? AND uid = ? AND date = ?').bind(plan.id, user.userId, d).run(); out = Object.assign({ ok: true }, await planState(env, user, plan)); break;
         case 'aiParse': out = Object.assign({ ok: true }, await aiParse(env, req)); break;
+        case 'adminPlans': out = Object.assign({ ok: true }, await adminPlans(env, user)); break;
+        case 'adminBatch': out = { ok: true, done: await adminBatch(env, user, req.ids, req.op) }; break;
+        case 'adminUsers': out = Object.assign({ ok: true }, await adminUsers(env, user)); break;
+        case 'setAdmin': await setAdmin(env, user, req.userId, !!req.on); out = Object.assign({ ok: true }, await adminUsers(env, user)); break;
+        case 'suggestLinks': out = Object.assign({ ok: true }, await suggestLinks(env, req.title)); break;
         case 'myData': out = Object.assign({ ok: true }, await myData(env, user)); break;
         case 'deleteMyData': var u = user.userId;
           await env.DB.batch(['checks', 'members', 'people', 'sessions', 'handoffs'].map(function (t) { return env.DB.prepare('DELETE FROM ' + t + ' WHERE uid = ?').bind(u); }));
