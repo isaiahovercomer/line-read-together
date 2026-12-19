@@ -5,6 +5,7 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
+  ['1.6.1', '2026/12/20', '群組裡的進度卡、邀請卡、提醒卡改成較小的尺寸，不再佔滿整個畫面', 'Cards in LINE chats are now a smaller size instead of full width'],
   ['1.6.0', '2026/12/17', '後台管理（搜尋、勾選多個、修改、開放／關閉、刪除、當範本；平台管理員看統計、管理使用者與管理員）；安裝到手機主畫面（整個平台或單一計畫）；進度存成圖片；QR 碼邀請；投影今天的進度；有新版本會提醒更新；聚焦式使用教學；書報輸入名稱自動推薦網上連結，生命讀經每一篇自動連結', 'Admin (search, select many, edit, open/close, delete, template; platform admins see statistics and manage users); install to home screen; save progress as a picture; QR invitation; project today’s progress; update notice; spotlight guide; ministry books get suggested links automatically'],
   ['1.5.0', '2026/12/17', '參考連結：建立計畫時勾選聖經恢復本、生命讀經、英文恢復本＋註解、原文聖經或書報網站，每天的打卡頁和群組進度卡自動連到當天的書卷章節；已經建立的聖經計畫自動補上恢復本、生命讀經、原文聖經', 'Reference links: choose Recovery Version, Life-study, English RV with footnotes, the original-language Bible or ministry sites; each day’s page and the group card link to that day’s chapters. Existing Bible plans get the default links automatically.'],
   ['1.4.0', '2026/12/16', '每個人讀完都自動把最新進度卡發回群組（預設，可在設定改）；群組進度卡改成精簡版：上方封面圖、讀完的人排成一行並標🔥、還在路上只列前幾位、「看完整名單」按鈕；建立計畫時可上傳封面圖', 'After each check-in the latest progress card goes back to the group (default; changeable in settings); compact progress card with a cover picture, readers in one line with 🔥, and a “Full list” button; upload a cover picture for each plan'],
@@ -817,7 +818,7 @@ function readBtn(day, color) {
   return { type: 'button', style: 'link', height: 'sm', color: color, action: { type: 'uri', label: chap ? T('📖 讀今天的經文') : T('📄 打開今天的內容'), uri: u } };
 }
 function bubble(body, buttons, size) {
-  return { type: 'bubble', size: size || 'giga', body: { type: 'box', layout: 'vertical', paddingAll: '20px', backgroundColor: '#FFFDF9', contents: body },
+  return { type: 'bubble', size: size || 'mega', body: { type: 'box', layout: 'vertical', paddingAll: '20px', backgroundColor: '#FFFDF9', contents: body },
     footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '14px', backgroundColor: '#FFFDF9', contents: buttons.filter(Boolean) } };
 }
 function defaultCover(theme) { return location.origin + '/img/cover-' + (THEMES[theme] ? theme : 'brick') + '.jpg'; }
@@ -867,7 +868,7 @@ function progressCard(reporterName) {
     type: 'flex',
     altText: (reporterName ? T('{n} 讀完了・', { n: reporterName }) : '') + p.title + (b.day ? T('：今天 {d}/{n} 人讀完', { d: b.done.length, n: b.total }) : ''),
     contents: {
-      type: 'bubble', size: 'giga',
+      type: 'bubble', size: 'mega',
       hero: { type: 'image', url: coverUrl(p), size: 'full', aspectRatio: '20:13', aspectMode: 'cover', action: { type: 'uri', label: 'open', uri: liffUrl('p=' + p.id) } },
       body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingBottom: '8px', backgroundColor: '#FFFDF9', contents: body },
       footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '14px', paddingTop: '6px', backgroundColor: '#FFFDF9', contents: foot },
