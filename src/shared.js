@@ -200,9 +200,10 @@ function buildSchedule(plan) {
     var per = Math.max(1, Math.min(200, +cfg.perDay || 1));
     dates = readingDates(plan.start, '', rest, Math.ceil(U / per));
   } else {
-    dates = plan.end && plan.end >= plan.start ? readingDates(plan.start, plan.end, rest) : [plan.start];
+    dates = plan.end && plan.end >= plan.start ? readingDates(plan.start, plan.end, rest) : readingDates(plan.start, '', rest, 1);
   }
-  var D = dates.length || 1, out = [], slices = [];
+  if (!dates.length) return []; // 期間裡每天都是休息日
+  var D = dates.length, out = [], slices = [];
   if (cfg.pace === 'perDay') {
     var pd = Math.max(1, +cfg.perDay || 1);
     for (var i = 0; i < D; i++) slices.push({ s: units.slice(i * pd, Math.min(U, i * pd + pd)), n: 0 });
@@ -248,9 +249,12 @@ function scheduleEnd(sched, plan) { return sched.length ? sched[sched.length - 1
  */
 function personalStats(plan, sched, checks, uid, today) {
   var mine = (checks && checks[uid]) || {}, P = passesOf(plan);
-  var total = 0, doneUnits = 0, done = 0, missed = [], todayDay = null;
+  var total = 0, doneUnits = 0, done = 0, missed = [], todayDay = null, passTot = [], passDone = [];
   sched.forEach(function (d) {
     total += d.n;
+    // 每一遍各自算：只讀了第 2 遍的日子，不會被當成讀完第 1 遍
+    var span = (d.pass2 || d.pass || 1) - (d.pass || 1) + 1;
+    for (var q = d.pass || 1; q <= (d.pass2 || d.pass || 1); q++) { passTot[q] = (passTot[q] || 0) + d.n / span; if (mine[d.date]) passDone[q] = (passDone[q] || 0) + d.n / span; }
     if (mine[d.date]) { done++; doneUnits += d.n; }
     else if (d.date < today) missed.push(d);
     if (d.date === today) todayDay = d;
@@ -270,8 +274,8 @@ function personalStats(plan, sched, checks, uid, today) {
     if (d2.date === today && !c2) continue;
     if (c2 && !c2.late) streak++; else break;
   }
-  var perPass = total / P;
-  var passes = perPass ? Math.min(P, Math.floor((doneUnits + 1e-6) / perPass)) : 0;
+  var passes = 0;
+  for (var q2 = 1; q2 <= P; q2++) if (passTot[q2] && (passDone[q2] || 0) >= passTot[q2] - 1e-6) passes++;
   var pct = total ? Math.round(doneUnits / total * 100) : 0;
   var badges = [
     { icon: '🌱', name: rtL('第一次打卡', 'First check-in'), got: done >= 1 },

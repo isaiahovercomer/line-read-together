@@ -5,8 +5,9 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
+  ['1.6.2', '2026/12/24', '體檢修正：「讀完遍數」改成每一遍各自算；在群組裡太快按「我讀完了」也會自動發進度卡；名單上的名字不會被別人打字搶走；期間全是休息日、沒選結束日時會提醒；已經有人打卡後改日程會先確認；已刪除的計畫不會再從暫存顯示；推薦連結排版', 'Fixes: passes are counted one by one; the progress card is posted even when you check in right away; roster names cannot be taken by typing; clearer checks for rest-day-only periods, missing end dates and schedule changes after check-ins; deleted plans no longer show from cache'],
   ['1.6.1', '2026/12/20', '群組裡的進度卡、邀請卡、提醒卡改成較小的尺寸，不再佔滿整個畫面', 'Cards in LINE chats are now a smaller size instead of full width'],
-  ['1.6.0', '2026/12/17', '後台管理（搜尋、勾選多個、修改、開放／關閉、刪除、當範本；平台管理員看統計、管理使用者與管理員）；安裝到手機主畫面（整個平台或單一計畫）；進度存成圖片；QR 碼邀請；投影今天的進度；有新版本會提醒更新；聚焦式使用教學；書報輸入名稱自動推薦網上連結，生命讀經每一篇自動連結', 'Admin (search, select many, edit, open/close, delete, template; platform admins see statistics and manage users); install to home screen; save progress as a picture; QR invitation; project today’s progress; update notice; spotlight guide; ministry books get suggested links automatically'],
+  ['1.6.0', '2026/12/17', '安裝到手機主畫面（整個平台或單一計畫）；進度存成圖片；QR 碼邀請；投影今天的進度；有新版本會提醒更新；聚焦式使用教學；書報輸入名稱自動推薦網上連結，生命讀經每一篇自動連結', 'Install to home screen; save progress as a picture; QR invitation; project today’s progress; update notice; spotlight guide; ministry books get suggested links automatically'],
   ['1.5.0', '2026/12/17', '參考連結：建立計畫時勾選聖經恢復本、生命讀經、英文恢復本＋註解、原文聖經或書報網站，每天的打卡頁和群組進度卡自動連到當天的書卷章節；已經建立的聖經計畫自動補上恢復本、生命讀經、原文聖經', 'Reference links: choose Recovery Version, Life-study, English RV with footnotes, the original-language Bible or ministry sites; each day’s page and the group card link to that day’s chapters. Existing Bible plans get the default links automatically.'],
   ['1.4.0', '2026/12/16', '每個人讀完都自動把最新進度卡發回群組（預設，可在設定改）；群組進度卡改成精簡版：上方封面圖、讀完的人排成一行並標🔥、還在路上只列前幾位、「看完整名單」按鈕；建立計畫時可上傳封面圖', 'After each check-in the latest progress card goes back to the group (default; changeable in settings); compact progress card with a cover picture, readers in one line with 🔥, and a “Full list” button; upload a cover picture for each plan'],
   ['1.3.0', '2026/12/16', '英文介面（右上角切換）；開啟更快（先顯示上次的畫面、背景再更新，打卡立刻生效）；打卡可留一句今天的享受；提醒還在路上的人；讀經文連結（原文聖經）；複製文字版進度；用舊計畫當範本再建一個；全部讀完的慶祝卡', 'English interface (switch at top right); faster opening (shows the last screen at once and refreshes in the background; check-ins take effect instantly); add a one-line note when checking in; remind those still reading; links to the Bible text; copy the progress as text; reuse a plan as a template; a celebration card when you finish'],
@@ -243,10 +244,11 @@ function homeView(j, keepScroll) {
 }
 /** 首頁摘要的標題是後端算的中文；聖經計畫用章節資料依目前語言重組 */
 function dayLabel(x) { return x.bc && x.bc.length && LANG === 'en' ? sliceLabel('bible', x.bc.map(function (y) { return { b: y[0], c: y[1] }; })) : x.label; }
+function localToday() { return DEMO ? DEMO_TODAY : rtS(new Date(Date.now() + 8 * 3600e3)); }
 function planCard(p) {
   var th = themeOf(p), st;
   if (p.ended) st = '<span class="chip gray">' + T('已結束') + '</span>';
-  else if (!p.today) st = p.next && p.next.date > p.start ? '<span class="chip gray">' + T('今天休息') + '</span>' : '<span class="chip gray">' + (p.next ? T('{d} 開始', { d: rtMd(p.next.date) }) : '') + '</span>';
+  else if (!p.today) st = p.next && localToday() >= p.start ? '<span class="chip gray">' + T('今天休息') + '</span>' : '<span class="chip gray">' + (p.next ? T('{d} 開始', { d: rtMd(p.next.date) }) : '') + '</span>';
   else st = p.today.done ? '<span class="chip ok">' + T('✅ 今天讀完了') + '</span>' : '<span class="chip">' + T('今天還沒讀') + '</span>';
   var today = p.today ? T('今天讀 {x}', { x: esc(dayLabel(p.today)) }) : p.next ? T('下次 {d}：{x}', { d: rtMd(p.next.date), x: esc(dayLabel(p.next)) }) : '';
   return '<button class="plan" style="--pc:' + th.c + '" data-plan="' + esc(p.id) + '">' +
@@ -269,15 +271,19 @@ function loadPlan(pid) {
     var changed = !S || S.plan.id !== pid || JSON.stringify(stripLocal(S)) !== JSON.stringify(j);
     keep(j);
     if (!shown || (changed && !editingNow())) render(shown);
-  }).catch(function (e) { if (!S || S.plan.id !== pid) fail(e); else toast(e.message); });
+  }).catch(function (e) {
+    if (/找不到這個計畫|not found/i.test(e.message)) { cacheDrop('plan.' + pid); cacheDrop('home'); if (S && S.plan.id === pid) S = null; return fail(e); }
+    if (!S || S.plan.id !== pid) fail(e); else toast(e.message);
+  });
 }
 function stripLocal(s) { var o = {}; for (var k in s) if (k !== 'sched') o[k] = s[k]; return o; }
 function editingNow() { var a = document.activeElement; return (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || PARAMS.get('page') === 'edit'; }
 function keep(j) { S = j; S.sched = buildSchedule(S.plan); }
 function render(keepScroll) {
   setBrand(S.plan);
-  if (!S.me.joined) return renderJoin();
   var pg = PARAMS.get('page') || 'today';
+  // 建立者或平台管理員還沒加入：設定、本週、成員照樣能看能管；今天、日程要先加入才能打卡
+  if (!S.me.joined && !(S.me.canManage && /^(edit|week|members)$/.test(pg))) return renderJoin();
   if (pg === 'week') return renderWeek(keepScroll);
   if (pg === 'sched') return renderSched(keepScroll);
   if (pg === 'members') return renderMembers(keepScroll);
@@ -468,6 +474,7 @@ function renderJoin() {
     (p.desc ? '<p style="white-space:pre-wrap">' + esc(p.desc) + '</p>' : '') +
     '<p class="muted small">' + T('已有 {n} 人加入', { n: S.members.length }) + (S.members.length ? '：' + esc(S.members.slice(0, 12).map(function (m) { return m.name; }).join(T('、'))) + (S.members.length > 12 ? '…' : '') : '') + '</p>';
   if (!p.open && !S.me.canManage) { view(topBar({ back: true, title: T('共同追求') }) + '<div class="card">' + head + '<div class="info-banner">' + T('這個計畫已經關閉加入') + '</div></div>'); bindTop(''); return; }
+  if (renderJoin.typing && renderJoin.typing !== p.id) renderJoin.typing = false;
   if (S.unclaimed.length && !renderJoin.typing) {
     view(topBar({ back: true, title: T('加入共同追求') }) + '<div class="card">' + head + '<h2 style="margin-top:16px">' + T('歡迎加入 👋 請點選你的名字') + '</h2>' +
       S.unclaimed.map(function (u) { return '<button class="ghost pick" data-slot="' + esc(u.slot) + '">' + esc(u.name) + '</button>'; }).join('') +
@@ -482,13 +489,16 @@ function renderJoin() {
         });
       };
     });
-    $('other').onclick = function () { renderJoin.typing = true; renderJoin(); };
+    $('other').onclick = function () { renderJoin.typing = p.id; renderJoin(); };
     return;
   }
   view(topBar({ back: true, title: T('加入共同追求') }) + '<div class="card">' + head + '<h1 style="margin-top:16px">' + T('歡迎加入 👋') + '</h1>' +
     '<h2 style="margin-top:14px">' + T('你想在卡片上顯示的名字') + '</h2><input id="nm" maxlength="20" value="' + esc(S.me.name || S.me.lineName) + '" aria-label="' + T('你想在卡片上顯示的名字') + '">' +
-    '<button class="big" id="go">' + T('開始') + '</button></div>');
+    '<button class="big" id="go">' + T('開始') + '</button>' +
+    (S.me.canManage ? '<div class="two" style="margin-top:8px"><button class="plain" id="mgEdit">' + T('⚙️ 計畫設定') + '</button><button class="plain" id="mgMembers">' + T('👥 看成員進度') + '</button></div><p class="muted small center">' + T('你可以管理這個計畫；不加入也能修改設定、看成員進度。') + '</p>' : '') + '</div>');
   bindTop('');
+  if ($('mgEdit')) $('mgEdit').onclick = function () { go('p=' + p.id + '&page=edit'); };
+  if ($('mgMembers')) $('mgMembers').onclick = function () { go('p=' + p.id + '&page=members'); };
   $('go').onclick = function () {
     var b = this, nm = $('nm').value.trim();
     if (!nm) { toast(T('請輸入名字')); return; }
@@ -545,7 +555,7 @@ function renderMembers(keepScroll) {
       (x.m.userId === S.me.userId ? '<button class="mini" id="rename">' + T('改名字') + '</button>' : S.me.canManage ? '<button class="mini danger" data-rm="' + esc(x.m.userId) + '" data-n="' + esc(x.m.name) + '">' + T('移除') + '</button>' : '') + '</div>';
   }).join('');
   html += '<div class="two no-shot"><button class="plain" id="copyAll">' + T('📋 複製全部進度') + '</button><button class="plain" id="shotAll">' + T('🖼 存成圖片') + '</button></div></div><button class="ghost" id="invite">' + T('💌 邀請更多人一起讀') + '</button>';
-  if (S.plan.creatorId !== S.me.userId) html += '<button class="link danger" id="leave">' + T('退出這個計畫') + '</button>';
+  if (S.plan.creatorId !== S.me.userId && S.me.joined) html += '<button class="link danger" id="leave">' + T('退出這個計畫') + '</button>';
   view(html, keepScroll);
   bindPlanChrome();
   $('invite').onclick = function () { shareInvite(); };
@@ -756,7 +766,16 @@ function renderEdit(plan) {
   $('save').onclick = function () {
     var s = preview();
     if (!s.length) { toast(T('還排不出日程，請檢查範圍和日期')); return; }
-    var btn = this; btn.disabled = true; btn.textContent = T('儲存中…');
+    if (f.kind !== 'custom' && c.pace !== 'perDay' && f.end < f.start) { toast(T('結束日不能早於開始日')); return; }
+    var btn = this;
+    // 已經有人打卡，又改了日程：打卡是照日期記的，會對到新的進度，先確認
+    var hasChecks = editing && S && S.checks && Object.keys(S.checks).some(function (u) { return Object.keys(S.checks[u] || {}).length; });
+    var oldSched = editing ? buildSchedule(plan) : [];
+    var moved = hasChecks && JSON.stringify(oldSched.map(function (d) { return d.date + d.label; })) !== JSON.stringify(s.map(function (d) { return d.date + d.label; }));
+    (moved ? confirmBox(T('改了日程？'), T('已經有人打卡。打卡是照日期記的，改了以後，每一天的打卡會對到新的進度。'), T('照樣儲存')) : Promise.resolve(true)).then(function (ok) { if (ok) doSave(btn); });
+  };
+  function doSave(btn) {
+    btn.disabled = true; btn.textContent = T('儲存中…');
     var body = { title: f.title.trim(), tag: f.tag.trim(), kind: f.kind, start: f.start, end: c.pace === 'perDay' ? '' : f.end, minutes: f.minutes.trim(), desc: f.desc.trim(), theme: f.theme, cfg: c };
     var cover = F._cover;
     var p = (editing ? api('updatePlan', { planId: plan.id, plan: body }) : api('createPlan', { plan: body })).then(function (j) {
@@ -770,7 +789,7 @@ function renderEdit(plan) {
       if (editing) { keep(j); cachePut('plan.' + plan.id, j); go('p=' + plan.id); toast(T('已儲存')); }
       else { S = null; go('p=' + j.planId + '&invite=1'); }
     }).catch(function (e) { btn.disabled = false; btn.textContent = editing ? T('儲存') : T('建立並邀請大家'); toast(e.message); });
-  };
+  }
   setTimeout(function () { autoTour('edit'); }, 300);
   if ($('toggleOpen')) $('toggleOpen').onclick = function () { api('setOpen', { planId: plan.id, open: !plan.open }).then(function (j) { keep(j); F = null; renderEdit(S.plan); toast(S.plan.open ? T('已開放加入') : T('已關閉加入')); }).catch(function (e) { toast(e.message); }); };
   if ($('again')) $('again').onclick = function () { F = null; go('new=1&from=' + plan.id); };
@@ -841,7 +860,7 @@ function progressCard(reporterName) {
   var body = [
     TX([p.tag, wdLabel(today)].filter(Boolean).join(' · '), { size: 'sm', color: '#8A7A70' }),
     { type: 'box', layout: 'baseline', margin: 'sm', contents: [
-      TX(b.day ? T('今天讀 {x}', { x: day.label }) : T('下次讀 {x}', { x: day.label }), { weight: 'bold', size: 'xl', color: '#3B2A22', flex: 5 }),
+      TX(b.day ? T('今天讀 {x}', { x: day.label }) : today > day.date ? T('計畫已經結束') : T('下次讀 {x}', { x: day.label }), { weight: 'bold', size: 'xl', color: '#3B2A22', flex: 5 }),
       pass ? TX(pass, { size: 'sm', color: th.c, align: 'end', flex: 2 }) : null,
     ].filter(Boolean) },
   ];
@@ -969,7 +988,12 @@ function afterReport() {
   var me = S.members.filter(function (m) { return m.userId === S.me.userId; })[0];
   var st = personalStats(S.plan, S.sched, S.checks, S.me.userId, S.today);
   if (st.done >= st.days && st.days) setTimeout(function () { var m = modal('<div class="tour-ill">🏆</div><h2 class="center">' + T('全部讀完了！感謝主') + '</h2><button class="big" id="fShare">' + T('分享讀完了的喜樂') + '</button><button class="link" data-close>' + T('關閉') + '</button>'); m.querySelector('#fShare').onclick = function () { m.remove(); send(finishCard()); }; }, 600);
-  if (!inChat() || mode === 'off') { toast(T('記下來了 🙌')); return; }
+  if (mode === 'off') { toast(T('記下來了 🙌')); return; }
+  // 有通行證時 LINE 元件在背景載入：等它好了再判斷是不是在聊天室裡，免得太快按就沒發卡
+  loadLiff().catch(function () { }).then(function () { postAfterReport(mode, b, me); });
+}
+function postAfterReport(mode, b, me) {
+  if (!inChat()) { toast(T('記下來了 🙌')); return; }
   var shouldPost = mode === 'always' || b.done.length === 1 || b.done.length === b.total;
   if (!shouldPost) { toast(T('記下來了 🙌 想更新群組裡的卡片，按「把今天的進度卡發到群組」')); return; }
   liff.sendMessages([progressCard(me && me.name)]).then(function () {

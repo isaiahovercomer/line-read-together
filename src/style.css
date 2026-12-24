@@ -232,3 +232,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tour-btns .tour-next { background:#C49356; color:#2F3343; font-weight:700; padding:0 18px; }
 .tour-btns button:disabled { opacity:.4; }
 @media (prefers-reduced-motion:reduce) { .tour, .tour-hole, .tour-bubble { transition:none; } }
+
+/* v1.6.2 推薦連結：標題一行、按鈕在下面 */
+.sug-row { flex-wrap:wrap; }
+.sug-row > div:first-child { flex:1 1 100%; }
+.sug-acts { justify-content:flex-start; }

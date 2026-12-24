@@ -105,10 +105,12 @@ function planValues(input) {
   var cfg = cleanCfg(kind, input.cfg);
   var start = ymdOf(input.start) || todayStr(), end = ymdOf(input.end);
   if (cfg.pace === 'perDay' || kind === 'custom') end = '';
+  else if (!end) throw bad('請選擇結束日（或改成「每天固定讀幾章」）');
   if (end && end < start) throw bad('結束日不能早於開始日');
   var plan = { kind: kind, cfg: cfg, start: start, end: end }, sched = buildSchedule(plan);
   if (!sched.length) throw bad('排不出日程，請檢查範圍和日期');
   if (sched.length > 1100) throw bad('日程太長（超過 3 年），請縮短');
+  if (!sched.every(function (d) { return d.date; })) throw bad('排不出日程，請檢查休息日');
   return { title: str(input.title, 40) || planScope(plan) || '共同追求', tag: str(input.tag, 30), kind: kind, cfg: cfg, start: start, end: end || scheduleEnd(sched, plan), minutes: str(input.minutes, 20), desc: str(input.desc, 300), theme: THEME_KEYS.indexOf(input.theme) >= 0 ? input.theme : 'brick' };
 }
 function rowToPlan(r) {
@@ -162,6 +164,8 @@ function memberList(rows) { return (rows || []).map(function (m) { return { user
 async function joinPlan(env, user, plan, name, slot) {
   if (!plan.open && !(await canManage(env, user, plan))) throw bad('這個計畫已經關閉加入');
   var roster = (plan.cfg && plan.cfg.roster) || [], nm = str(name, 20), sl = '';
+  // 打字的名字剛好是名單上的名字：當作點選那個名字（已經被別人選走就擋下）
+  if ((slot === undefined || slot === null || slot === '') && nm && roster.indexOf(nm) >= 0) slot = roster.indexOf(nm);
   if (slot !== undefined && slot !== null && slot !== '') {
     var k = parseInt(slot, 10);
     if (!(k >= 0 && k < roster.length)) throw bad('名單上沒有這個名字');
@@ -279,7 +283,8 @@ async function adminBatch(env, user, ids, op) {
   if (['open', 'close', 'delete'].indexOf(op) < 0) throw bad('未知的動作');
   var done = 0;
   for (var i = 0; i < Math.min(ids.length, 200); i++) {
-    var plan = await findPlan(env, ids[i]);
+    var plan = await findPlan(env, ids[i]).catch(function () { return null; });
+    if (!plan) continue; // 別人剛刪掉的就跳過
     await needManage(env, user, plan);
     if (op === 'delete') await env.DB.batch(['covers', 'checks', 'members'].map(function (t) { return env.DB.prepare('DELETE FROM ' + t + ' WHERE plan_id = ?').bind(plan.id); }).concat([env.DB.prepare('DELETE FROM plans WHERE id = ?').bind(plan.id)]));
     else await env.DB.prepare('UPDATE plans SET open = ? WHERE id = ?').bind(op === 'open' ? 1 : 0, plan.id).run();

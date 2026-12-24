@@ -229,7 +229,7 @@ function tourDefs() {
   return [
     { where: 'home', since: 1, sel: '.plan', t: T('你的共同追求計畫'), d: T('每個計畫一張卡：今天讀什麼、你的進度、今天幾個人讀完。點進去打卡。') },
     { where: 'home', since: 1, sel: '#new', t: T('建立共同追求計畫'), d: T('選聖經範圍或書報篇目、讀幾遍、期間，平台自動排好每天的進度。') },
-    { where: 'home', since: 6, sel: '#admin', t: T('後台管理'), d: T('看你建立的所有計畫：搜尋、勾選多個、修改、開放／關閉加入、刪除。平台管理員可以管理全部和使用者。') },
+    { where: 'home', since: 1, sel: '#admin', t: T('後台管理'), d: T('看你建立的所有計畫：搜尋、勾選多個、修改、開放／關閉加入、刪除。平台管理員可以管理全部和使用者。') },
     { where: 'home', since: 6, sel: '#installApp', t: T('安裝到手機主畫面'), d: T('像 App 一樣從主畫面打開，不用每次從 LINE 找。') },
     { where: 'home', since: 3, sel: '#lang', t: T('中文／English'), d: T('切換介面語言。') },
     { where: 'plan', since: 1, sel: '#done', t: T('每天讀完按一下'), d: T('按「我讀完了」就打卡。在群組裡打開的話，最新進度卡會自動發回群組。') },

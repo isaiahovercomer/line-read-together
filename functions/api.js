@@ -201,9 +201,10 @@ function buildSchedule(plan) {
     var per = Math.max(1, Math.min(200, +cfg.perDay || 1));
     dates = readingDates(plan.start, '', rest, Math.ceil(U / per));
   } else {
-    dates = plan.end && plan.end >= plan.start ? readingDates(plan.start, plan.end, rest) : [plan.start];
+    dates = plan.end && plan.end >= plan.start ? readingDates(plan.start, plan.end, rest) : readingDates(plan.start, '', rest, 1);
   }
-  var D = dates.length || 1, out = [], slices = [];
+  if (!dates.length) return []; // 期間裡每天都是休息日
+  var D = dates.length, out = [], slices = [];
   if (cfg.pace === 'perDay') {
     var pd = Math.max(1, +cfg.perDay || 1);
     for (var i = 0; i < D; i++) slices.push({ s: units.slice(i * pd, Math.min(U, i * pd + pd)), n: 0 });
@@ -249,9 +250,12 @@ function scheduleEnd(sched, plan) { return sched.length ? sched[sched.length - 1
  */
 function personalStats(plan, sched, checks, uid, today) {
   var mine = (checks && checks[uid]) || {}, P = passesOf(plan);
-  var total = 0, doneUnits = 0, done = 0, missed = [], todayDay = null;
+  var total = 0, doneUnits = 0, done = 0, missed = [], todayDay = null, passTot = [], passDone = [];
   sched.forEach(function (d) {
     total += d.n;
+    // 每一遍各自算：只讀了第 2 遍的日子，不會被當成讀完第 1 遍
+    var span = (d.pass2 || d.pass || 1) - (d.pass || 1) + 1;
+    for (var q = d.pass || 1; q <= (d.pass2 || d.pass || 1); q++) { passTot[q] = (passTot[q] || 0) + d.n / span; if (mine[d.date]) passDone[q] = (passDone[q] || 0) + d.n / span; }
     if (mine[d.date]) { done++; doneUnits += d.n; }
     else if (d.date < today) missed.push(d);
     if (d.date === today) todayDay = d;
@@ -271,8 +275,8 @@ function personalStats(plan, sched, checks, uid, today) {
     if (d2.date === today && !c2) continue;
     if (c2 && !c2.late) streak++; else break;
   }
-  var perPass = total / P;
-  var passes = perPass ? Math.min(P, Math.floor((doneUnits + 1e-6) / perPass)) : 0;
+  var passes = 0;
+  for (var q2 = 1; q2 <= P; q2++) if (passTot[q2] && (passDone[q2] || 0) >= passTot[q2] - 1e-6) passes++;
   var pct = total ? Math.round(doneUnits / total * 100) : 0;
   var badges = [
     { icon: '🌱', name: rtL('第一次打卡', 'First check-in'), got: done >= 1 },
@@ -620,10 +624,12 @@ function planValues(input) {
   var cfg = cleanCfg(kind, input.cfg);
   var start = ymdOf(input.start) || todayStr(), end = ymdOf(input.end);
   if (cfg.pace === 'perDay' || kind === 'custom') end = '';
+  else if (!end) throw bad('請選擇結束日（或改成「每天固定讀幾章」）');
   if (end && end < start) throw bad('結束日不能早於開始日');
   var plan = { kind: kind, cfg: cfg, start: start, end: end }, sched = buildSchedule(plan);
   if (!sched.length) throw bad('排不出日程，請檢查範圍和日期');
   if (sched.length > 1100) throw bad('日程太長（超過 3 年），請縮短');
+  if (!sched.every(function (d) { return d.date; })) throw bad('排不出日程，請檢查休息日');
   return { title: str(input.title, 40) || planScope(plan) || '共同追求', tag: str(input.tag, 30), kind: kind, cfg: cfg, start: start, end: end || scheduleEnd(sched, plan), minutes: str(input.minutes, 20), desc: str(input.desc, 300), theme: THEME_KEYS.indexOf(input.theme) >= 0 ? input.theme : 'brick' };
 }
 function rowToPlan(r) {
@@ -677,6 +683,8 @@ function memberList(rows) { return (rows || []).map(function (m) { return { user
 async function joinPlan(env, user, plan, name, slot) {
   if (!plan.open && !(await canManage(env, user, plan))) throw bad('這個計畫已經關閉加入');
   var roster = (plan.cfg && plan.cfg.roster) || [], nm = str(name, 20), sl = '';
+  // 打字的名字剛好是名單上的名字：當作點選那個名字（已經被別人選走就擋下）
+  if ((slot === undefined || slot === null || slot === '') && nm && roster.indexOf(nm) >= 0) slot = roster.indexOf(nm);
   if (slot !== undefined && slot !== null && slot !== '') {
     var k = parseInt(slot, 10);
     if (!(k >= 0 && k < roster.length)) throw bad('名單上沒有這個名字');
@@ -794,7 +802,8 @@ async function adminBatch(env, user, ids, op) {
   if (['open', 'close', 'delete'].indexOf(op) < 0) throw bad('未知的動作');
   var done = 0;
   for (var i = 0; i < Math.min(ids.length, 200); i++) {
-    var plan = await findPlan(env, ids[i]);
+    var plan = await findPlan(env, ids[i]).catch(function () { return null; });
+    if (!plan) continue; // 別人剛刪掉的就跳過
     await needManage(env, user, plan);
     if (op === 'delete') await env.DB.batch(['covers', 'checks', 'members'].map(function (t) { return env.DB.prepare('DELETE FROM ' + t + ' WHERE plan_id = ?').bind(plan.id); }).concat([env.DB.prepare('DELETE FROM plans WHERE id = ?').bind(plan.id)]));
     else await env.DB.prepare('UPDATE plans SET open = ? WHERE id = ?').bind(op === 'open' ? 1 : 0, plan.id).run();
