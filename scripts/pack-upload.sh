@@ -9,5 +9,5 @@ rm -rf "$OUT" && mkdir -p "$OUT/site"
 git archive HEAD | tar -x -C "$OUT/site"
 npx --yes wrangler pages functions build functions --outdir "$OUT/wout" --minify
 cp "$OUT/wout/index.js" "$OUT/site/_worker.js"
-cd "$OUT/site" && rm -rf functions migrations scripts src wrangler.toml README.md CLAUDE.md build.sh VERSION .gitignore
+cd "$OUT/site" && rm -rf functions migrations scripts src tests wrangler.toml README.md CLAUDE.md build.sh VERSION .gitignore
 rm -f ../site.zip && zip -qr ../site.zip . && echo "→ $OUT/site.zip"
