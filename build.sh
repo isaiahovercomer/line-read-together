@@ -21,8 +21,8 @@ cat <<'H'
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="共同追求">
 <meta property="og:title" content="聖經書報共同追求打卡平台">
-<meta property="og:description" content="在 LINE 裡一起讀經、讀書報，每天打卡互相激勵">
-<meta name="description" content="在 LINE 裡一起讀經、讀書報，每天打卡互相激勵">
+<meta property="og:description" content="在 LINE 裏一起讀經、讀書報，每天打卡互相激勵">
+<meta name="description" content="在 LINE 裏一起讀經、讀書報，每天打卡互相激勵">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://line-read-together.pages.dev/">
 <meta property="og:image" content="https://line-read-together.pages.dev/img/og-image.png">

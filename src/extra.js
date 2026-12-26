@@ -124,7 +124,7 @@ addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); insta
 function isStandalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
 function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
 function installUrl(p) { return location.origin + location.pathname + '?install=1' + (p ? '&p=' + encodeURIComponent(p.id) + '&n=' + encodeURIComponent(String(p.title || '').slice(0, 40)) : ''); }
-/** LINE 裡不能安裝：用手機瀏覽器打開安裝頁 */
+/** LINE 裏不能安裝：用手機瀏覽器打開安裝頁 */
 function startInstall(p) {
   var url = installUrl(p);
   if (DEMO) { go(url.split('?')[1] + '&demo'); return; }
@@ -227,19 +227,19 @@ function notice(text, action, fn) {
 /** where：home 首頁、plan 計畫的「今天」、edit 建立計畫；since：第幾版加的（老用戶只看新的） */
 function tourDefs() {
   return [
-    { where: 'home', since: 1, sel: '.plan', t: T('你的共同追求計畫'), d: T('每個計畫一張卡：今天讀什麼、你的進度、今天幾個人讀完。點進去打卡。') },
+    { where: 'home', since: 1, sel: '.plan', t: T('你的共同追求計畫'), d: T('每個計畫一張卡：今天讀甚麼、你的進度、今天幾個人讀完。點進去打卡。') },
     { where: 'home', since: 1, sel: '#new', t: T('建立共同追求計畫'), d: T('選聖經範圍或書報篇目、讀幾遍、期間，平台自動排好每天的進度。') },
     { where: 'home', since: 1, sel: '#admin', t: T('後台管理'), d: T('看你建立的所有計畫：搜尋、勾選多個、修改、開放／關閉加入、刪除。平台管理員可以管理全部和使用者。') },
     { where: 'home', since: 6, sel: '#installApp', t: T('安裝到手機主畫面'), d: T('像 App 一樣從主畫面打開，不用每次從 LINE 找。') },
     { where: 'home', since: 3, sel: '#lang', t: T('中文／English'), d: T('切換介面語言。') },
-    { where: 'plan', since: 1, sel: '#done', t: T('每天讀完按一下'), d: T('按「我讀完了」就打卡。在群組裡打開的話，最新進度卡會自動發回群組。') },
+    { where: 'plan', since: 1, sel: '#done', t: T('每天讀完按一下'), d: T('按「我讀完了」就打卡。在群組裏打開的話，最新進度卡會自動發回群組。') },
     { where: 'plan', since: 5, sel: '.reading-links', t: T('當天的經文和書報連結'), d: T('直接打開今天要讀的書卷章節：聖經恢復本、生命讀經、原文聖經等。') },
     { where: 'plan', since: 3, sel: '.board', t: T('今天誰讀完了'), d: T('讀完的人、還在路上的人；可以發提醒卡、複製文字、存成圖片、投影。') },
     { where: 'plan', since: 1, sel: '.tabs', t: T('本週、日程、成員'), d: T('看這週的打卡表、全部日程（可以補讀）、每個人的進度。') },
     { where: 'plan', since: 6, sel: '#qrInvite', t: T('邀請大家一起讀'), d: T('發邀請圖卡到群組或朋友，或用 QR 碼當面邀請。') },
     { where: 'plan', since: 6, sel: '#install', t: T('把這個計畫放到主畫面'), d: T('點圖示直接打開這個計畫打卡。') },
     { where: 'edit', since: 2, sel: '.quick', t: T('✨ 快速建立'), d: T('貼一段通知文字、網址，或上傳進度表照片，自動填好範圍、日期和遍數。') },
-    { where: 'edit', since: 1, sel: '#kind', t: T('要讀什麼'), d: T('聖經、書報或自訂每天的內容。書報輸入名稱會自動找網上的連結。') },
+    { where: 'edit', since: 1, sel: '#kind', t: T('要讀甚麼'), d: T('聖經、書報或自訂每天的內容。書報輸入名稱會自動找網上的連結。') },
     { where: 'edit', since: 5, sel: '#srcs', t: T('📚 參考連結'), d: T('勾選的連結會放在每天的打卡頁和群組卡片，自動指到當天的書卷章節。') },
     { where: 'edit', since: 4, sel: '.cover-pick', t: T('封面圖'), d: T('放在群組進度卡最上面；沒上傳就用預設圖。') },
   ];
