@@ -5,8 +5,9 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
-  ['1.6.2', '2026/12/24', '體檢修正：「讀完遍數」改成每一遍各自算；在群組裡太快按「我讀完了」也會自動發進度卡；名單上的名字不會被別人打字搶走；期間全是休息日、沒選結束日時會提醒；已經有人打卡後改日程會先確認；已刪除的計畫不會再從暫存顯示；推薦連結排版', 'Fixes: passes are counted one by one; the progress card is posted even when you check in right away; roster names cannot be taken by typing; clearer checks for rest-day-only periods, missing end dates and schedule changes after check-ins; deleted plans no longer show from cache'],
-  ['1.6.1', '2026/12/20', '群組裡的進度卡、邀請卡、提醒卡改成較小的尺寸，不再佔滿整個畫面', 'Cards in LINE chats are now a smaller size instead of full width'],
+  ['1.6.3', '2026/12/26', '加強安全標頭與快取更新，改善手機操作及文字對比。', 'Strengthened security headers and cache updates, and improved mobile controls and text contrast.'],
+  ['1.6.2', '2026/12/24', '體檢修正：「讀完遍數」改成每一遍各自算；在群組裏太快按「我讀完了」也會自動發進度卡；名單上的名字不會被別人打字搶走；期間全是休息日、沒選結束日時會提醒；已經有人打卡後改日程會先確認；已刪除的計畫不會再從暫存顯示；推薦連結排版', 'Fixes: passes are counted one by one; the progress card is posted even when you check in right away; roster names cannot be taken by typing; clearer checks for rest-day-only periods, missing end dates and schedule changes after check-ins; deleted plans no longer show from cache'],
+  ['1.6.1', '2026/12/20', '群組裏的進度卡、邀請卡、提醒卡改成較小的尺寸，不再佔滿整個畫面', 'Cards in LINE chats are now a smaller size instead of full width'],
   ['1.6.0', '2026/12/17', '安裝到手機主畫面（整個平台或單一計畫）；進度存成圖片；QR 碼邀請；投影今天的進度；有新版本會提醒更新；聚焦式使用教學；書報輸入名稱自動推薦網上連結，生命讀經每一篇自動連結', 'Install to home screen; save progress as a picture; QR invitation; project today’s progress; update notice; spotlight guide; ministry books get suggested links automatically'],
   ['1.5.0', '2026/12/17', '參考連結：建立計畫時勾選聖經恢復本、生命讀經、英文恢復本＋註解、原文聖經或書報網站，每天的打卡頁和群組進度卡自動連到當天的書卷章節；已經建立的聖經計畫自動補上恢復本、生命讀經、原文聖經', 'Reference links: choose Recovery Version, Life-study, English RV with footnotes, the original-language Bible or ministry sites; each day’s page and the group card link to that day’s chapters. Existing Bible plans get the default links automatically.'],
   ['1.4.0', '2026/12/16', '每個人讀完都自動把最新進度卡發回群組（預設，可在設定改）；群組進度卡改成精簡版：上方封面圖、讀完的人排成一行並標🔥、還在路上只列前幾位、「看完整名單」按鈕；建立計畫時可上傳封面圖', 'After each check-in the latest progress card goes back to the group (default; changeable in settings); compact progress card with a cover picture, readers in one line with 🔥, and a “Full list” button; upload a cover picture for each plan'],
@@ -93,7 +94,7 @@ function confirmBox(title, text, ok) {
 }
 function wdLabel(s) { return LANG === 'en' ? rtWdName(s) + ' ' + rtMd(s) : rtMd(s) + '（' + rtWdName(s) + '）'; }
 function liffUrl(q) { return 'https://liff.line.me/' + LIFF_ID + (q ? '?' + q : ''); }
-/** LINE 從 liff.line.me 打開時，參數放在 liff.state 裡：先拆出來，不用等 LIFF 載入就能顯示畫面 */
+/** LINE 從 liff.line.me 打開時，參數放在 liff.state 裏：先拆出來，不用等 LIFF 載入就能顯示畫面 */
 function readParams() {
   var q = new URLSearchParams(location.search), st = q.get('liff.state');
   if (st) { try { var s2 = decodeURIComponent(st); var i = s2.indexOf('?'); new URLSearchParams(i >= 0 ? s2.slice(i + 1) : s2).forEach(function (v, k) { q.set(k, v); }); } catch (e) { } q.delete('liff.state'); }
@@ -101,7 +102,7 @@ function readParams() {
 }
 function go(q) {
   try { history.pushState(null, '', q ? '?' + q : location.pathname); PARAMS = readParams(); }
-  catch (e) { PARAMS = new URLSearchParams(q || ''); } // 在不能改網址的框架裡（例如預覽頁）就只換畫面
+  catch (e) { PARAMS = new URLSearchParams(q || ''); } // 在不能改網址的框架裏（例如預覽頁）就只換畫面
   route();
 }
 window.onpopstate = function () { PARAMS = readParams(); route(); };
@@ -195,7 +196,7 @@ function langBtn() { return '<button class="lang" id="lang" aria-label="' + T('�
 function topBar(opts) {
   opts = opts || {};
   if (opts.back) return '<div class="top"><button class="back" id="back" aria-label="' + T('返回') + '">‹</button><div class="grow"><div class="t">' + esc(opts.title) + '</div>' + (opts.sub ? '<div class="s">' + esc(opts.sub) + '</div>' : '') + '</div>' + (opts.right || '') + langBtn() + '</div>';
-  return '<div class="top"><img class="logo" src="icons/icon-192.png" alt=""><div class="grow"><div class="t">' + esc(appName()) + '</div><div class="s">' + T('在 LINE 裡一起讀經、讀書報，每天打卡互相激勵') + '</div></div>' + langBtn() + '</div>';
+  return '<div class="top"><img class="logo" src="icons/icon-192.png" alt=""><div class="grow"><div class="t">' + esc(appName()) + '</div><div class="s">' + T('在 LINE 裏一起讀經、讀書報，每天打卡互相激勵') + '</div></div>' + langBtn() + '</div>';
 }
 function bindTop(to) {
   if ($('back')) $('back').onclick = function () { if (history.length > 1 && !to) history.back(); else go(to || ''); };
@@ -379,7 +380,7 @@ function renderToday(keepScroll) {
   if (me.missed.length) {
     html += '<div class="card"><h2>' + T('補讀（{n} 天）', { n: me.missed.length }) + '</h2><p class="muted" style="margin-top:-4px">' + T('補讀會算進遍數，連續天數只算當天讀完的。') + '</p>';
     me.missed.slice(-7).reverse().forEach(function (s) { html += '<div class="row"><span>' + rtMd(s.date) + ' · ' + esc(s.label) + '</span><button class="mini" data-d="' + s.date + '">' + T('補讀完了') + '</button></div>'; });
-    if (me.missed.length > 7) html += '<p class="muted small">' + T('更早的 {n} 天在「日程」裡也可以補讀', { n: me.missed.length - 7 }) + '</p>';
+    if (me.missed.length > 7) html += '<p class="muted small">' + T('更早的 {n} 天在「日程」裏也可以補讀', { n: me.missed.length - 7 }) + '</p>';
     html += '</div>';
   }
 
@@ -641,7 +642,7 @@ function renderEdit(plan) {
     '<div class="two" style="margin-top:8px"><label class="plain qpick">' + T('📷 上傳圖片') + '<input id="qFile" type="file" accept="image/*" hidden></label><button type="button" class="big" id="qGo" style="margin-top:9px;padding:11px;font-size:16px">' + T('自動辨識') + '</button></div>' +
     (F._note ? '<div class="hint">' + esc(F._note) + '</div>' : '') + '</div>';
   html += '<div class="card">';
-  html += '<label class="f">' + T('要讀什麼') + '</label><div class="seg" id="kind">' + [['bible', T('聖經')], ['book', T('書報')], ['custom', T('自訂每天內容')]].map(function (k) { return '<button type="button" data-k="' + k[0] + '" class="' + (f.kind === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>';
+  html += '<label class="f">' + T('要讀甚麼') + '</label><div class="seg" id="kind">' + [['bible', T('聖經')], ['book', T('書報')], ['custom', T('自訂每天內容')]].map(function (k) { return '<button type="button" data-k="' + k[0] + '" class="' + (f.kind === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>';
   if (f.kind === 'bible') {
     html += '<label class="f">' + T('聖經範圍') + '</label><div class="chips" style="margin-bottom:8px">' + PRESETS.map(function (p, i) { return '<button type="button" data-pre="' + i + '">' + T(p[0]) + '</button>'; }).join('') + '</div>';
     html += c.ranges.map(function (r, i) {
@@ -675,7 +676,7 @@ function renderEdit(plan) {
     '<label class="f" for="desc">' + T('說明') + ' <span class="muted">' + T('選填，顯示在邀請頁') + '</span></label><textarea id="desc" rows="3" placeholder="' + T('例：一起在 1/30 特會前把彼得前後書讀十遍！') + '">' + esc(f.desc) + '</textarea>' +
     '<label class="f" for="link">' + T('讀的內容網址') + ' <span class="muted">' + T('選填，每天的卡片上會有連結') + '</span></label><input id="link" inputmode="url" placeholder="https://…" value="' + esc(c.link) + '">' +
     '<label class="f">' + T('色調') + '</label><div class="chips" id="theme">' + Object.keys(THEMES).map(function (k) { return '<button type="button" class="swatch ' + (f.theme === k ? 'on' : '') + '" data-t="' + k + '" title="' + THEMES[k][LANG] + '" aria-label="' + THEMES[k][LANG] + '" style="background:' + THEMES[k].c + '"></button>'; }).join('') + '</div>' +
-    '<label class="f">' + T('封面圖') + ' <span class="muted">' + T('放在群組進度卡最上面；沒上傳就用預設圖') + '</span></label><div class="cover-pick"><img id="coverImg" src="' + esc(F._cover !== undefined ? (F._cover || defaultCover(f.theme)) : coverUrl(plan || { theme: f.theme })) + '" alt=""><div><label class="plain qpick" style="margin-top:0">' + T('🖼️ 上傳封面圖') + '<input id="coverFile" type="file" accept="image/*" hidden></label><button type="button" class="link" id="coverReset">' + T('用預設圖') + '</button></div></div>' +
+    '<label class="f">' + T('封面圖') + ' <span class="muted">' + T('放在群組進度卡最上面；沒上傳就用預設圖') + '</span></label><div class="cover-pick"><img loading="lazy" decoding="async" id="coverImg" src="' + esc(F._cover !== undefined ? (F._cover || defaultCover(f.theme)) : coverUrl(plan || { theme: f.theme })) + '" alt=""><div><label class="plain qpick" style="margin-top:0">' + T('🖼️ 上傳封面圖') + '<input id="coverFile" type="file" accept="image/*" hidden></label><button type="button" class="link" id="coverReset">' + T('用預設圖') + '</button></div></div>' +
     '<label class="f" for="roster">' + T('預先名單') + ' <span class="muted">' + T('選填，一行一個名字；加入時點自己的名字就好') + '</span></label><textarea id="roster" rows="4" placeholder="' + esc(T('黃弟兄\n陳弟兄')) + '">' + esc((c.roster || []).join('\n')) + '</textarea>' +
     '<label class="f" for="autoPost">' + T('打卡後自動發進度卡到群組') + '</label><select id="autoPost"><option value="always"' + (postMode(c) === 'always' ? ' selected' : '') + '>' + T('每個人讀完都發最新進度卡') + '</option><option value="firstLast"' + (postMode(c) === 'firstLast' ? ' selected' : '') + '>' + T('第一個讀完和全員到齊時才發') + '</option><option value="off"' + (postMode(c) === 'off' ? ' selected' : '') + '>' + T('不自動發，自己按才發') + '</option></select>' +
     '</div>';
@@ -851,7 +852,7 @@ function shortNames(list, max) {
   var names = list.slice(0, max).join(T('、'));
   return list.length > max ? names + T(' …等 {n} 人', { n: list.length }) : names;
 }
-/** 群組進度卡（精簡版）：封面圖、今天讀什麼、幾人讀完、讀完的人一行（🔥＝連續 2 天以上）、還在路上前幾位 */
+/** 群組進度卡（精簡版）：封面圖、今天讀甚麼、幾人讀完、讀完的人一行（🔥＝連續 2 天以上）、還在路上前幾位 */
 function progressCard(reporterName) {
   var p = S.plan, th = themeOf(p), today = S.today;
   var b = todayBoard(p, S.sched, S.checks, S.members, today), day = cardDay();
@@ -973,13 +974,13 @@ function sendHere(msg) {
 function pick(msg, closeAfter) {
   if (DEMO) { console.log(JSON.stringify(msg)); toast(T('（預覽模式）圖卡已產生')); return Promise.resolve(); }
   return loadLiff().then(function () {
-    if (!liff.isApiAvailable('shareTargetPicker')) { toast(T('請在 LINE 裡打開，才能選擇群組')); return; }
+    if (!liff.isApiAvailable('shareTargetPicker')) { toast(T('請在 LINE 裏打開，才能選擇群組')); return; }
     return liff.shareTargetPicker([msg], { isMultiple: true }).then(function (res) {
       if (res) { toast(T('分享出去了 🙌')); if (closeAfter && liff.isInClient()) setTimeout(function () { liff.closeWindow(); }, 1200); }
     });
   }).catch(function (e) { toast(T('分享失敗：') + e.message); });
 }
-/** 在聊天室裡打開就直接發到那裡，不然選群組 */
+/** 在聊天室裏打開就直接發到那裏，不然選群組 */
 function send(msg) { return inChat() ? sendHere(msg) : pick(msg, false); }
 function shareProgress() { return send(progressCard()); }
 function shareInvite() { return send(inviteCard()); }
@@ -989,13 +990,13 @@ function afterReport() {
   var st = personalStats(S.plan, S.sched, S.checks, S.me.userId, S.today);
   if (st.done >= st.days && st.days) setTimeout(function () { var m = modal('<div class="tour-ill">🏆</div><h2 class="center">' + T('全部讀完了！感謝主') + '</h2><button class="big" id="fShare">' + T('分享讀完了的喜樂') + '</button><button class="link" data-close>' + T('關閉') + '</button>'); m.querySelector('#fShare').onclick = function () { m.remove(); send(finishCard()); }; }, 600);
   if (mode === 'off') { toast(T('記下來了 🙌')); return; }
-  // 有通行證時 LINE 元件在背景載入：等它好了再判斷是不是在聊天室裡，免得太快按就沒發卡
+  // 有通行證時 LINE 元件在背景載入：等它好了再判斷是不是在聊天室裏，免得太快按就沒發卡
   loadLiff().catch(function () { }).then(function () { postAfterReport(mode, b, me); });
 }
 function postAfterReport(mode, b, me) {
   if (!inChat()) { toast(T('記下來了 🙌')); return; }
   var shouldPost = mode === 'always' || b.done.length === 1 || b.done.length === b.total;
-  if (!shouldPost) { toast(T('記下來了 🙌 想更新群組裡的卡片，按「把今天的進度卡發到群組」')); return; }
+  if (!shouldPost) { toast(T('記下來了 🙌 想更新群組裏的卡片，按「把今天的進度卡發到群組」')); return; }
   liff.sendMessages([progressCard(me && me.name)]).then(function () {
     toast(b.done.length === b.total ? T('全員到齊！已發到群組 🎉') : T('已經把進度卡發到群組了 🙌'));
   }).catch(function () { toast(T('記下來了 🙌')); });
@@ -1005,7 +1006,7 @@ function renderLinked() {
   view('<div class="linked">' + loading() + '</div>');
   var ho = PARAMS.get('ho');
   (DEMO ? Promise.resolve() : login(ho)).then(function () {
-    view('<div class="card linked"><div class="e">🔗</div><h2>' + T('已連結 full-time-growing') + '</h2><p class="muted">' + T('回到 full-time-growing 就能看到共同追求的進度，也可以直接在那裡打卡。') + '</p><button class="big" id="close">' + T('好') + '</button><button class="plain" id="home">' + T('看我的共同追求計畫') + '</button></div>');
+    view('<div class="card linked"><div class="e">🔗</div><h2>' + T('已連結 full-time-growing') + '</h2><p class="muted">' + T('回到 full-time-growing 就能看到共同追求的進度，也可以直接在那裏打卡。') + '</p><button class="big" id="close">' + T('好') + '</button><button class="plain" id="home">' + T('看我的共同追求計畫') + '</button></div>');
     $('close').onclick = function () { if (!DEMO && liff.isInClient()) liff.closeWindow(); else history.back(); };
     $('home').onclick = function () { go(''); };
   }).catch(fail);
@@ -1019,7 +1020,7 @@ function renderMyData() {
     view(topBar({ back: true, title: T('我的個人資料') }) + '<div class="card"><p>' + T('LINE 名稱：') + esc(j.lineName) + '<br>' + T('平台上的名字：') + esc(j.name || T('（未設定）')) + '<br>' + T('打卡紀錄：{n} 筆', { n: j.checks }) + '</p>' +
       '<h2>' + T('加入的計畫') + '</h2>' + (j.joined.length ? j.joined.map(function (x) { return '<div class="row"><span>' + esc(x.plan) + '</span><span class="muted">' + esc(x.name) + '</span></div>'; }).join('') : '<p class="muted">' + T('沒有') + '</p>') +
       (j.created.length ? '<h2 style="margin-top:14px">' + T('我建立的計畫') + '</h2><p class="muted">' + esc(j.created.join(T('、'))) + '</p>' : '') +
-      '<p class="muted small">' + T('刪除後，你的打卡紀錄、加入的計畫和登入通行證都會刪除；你建立的計畫要在計畫設定裡刪除。') + '</p><button class="plain danger" id="delAll">' + T('刪除我的資料') + '</button></div>');
+      '<p class="muted small">' + T('刪除後，你的打卡紀錄、加入的計畫和登入通行證都會刪除；你建立的計畫要在計畫設定裏刪除。') + '</p><button class="plain danger" id="delAll">' + T('刪除我的資料') + '</button></div>');
     bindTop('');
     $('delAll').onclick = function () {
       confirmBox(T('刪除我的資料？'), T('打卡紀錄會全部刪除，不能復原。'), T('刪除')).then(function (ok) {

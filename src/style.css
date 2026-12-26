@@ -1,4 +1,4 @@
-:root { --bg:#FAF6EE; --paper:#FFFDF9; --ink:#2F3343; --sub:#7D7A74; --line:#E8DFD0; --gold:#C49356; --brand:#B5563C; --soft:#F6EDE3; --ok:#2F7D4F; --okbg:#EAF4EE; }
+:root { --bg:#FAF6EE; --paper:#FFFDF9; --ink:#2F3343; --sub:#625e58; --line:#E8DFD0; --gold:#C49356; --brand:#B5563C; --soft:#F6EDE3; --ok:#2F7D4F; --okbg:#EAF4EE; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html { -webkit-text-size-adjust:100%; }
 body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
@@ -237,3 +237,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .sug-row { flex-wrap:wrap; }
 .sug-row > div:first-child { flex:1 1 100%; }
 .sug-acts { justify-content:flex-start; }
+
+/* 手機操作與次要文字 */
+input::placeholder, textarea::placeholder { color:#625e58; opacity:1; }
+@media (max-width:600px) {
+  button, [role="button"] { min-width:44px; min-height:44px; }
+  .app-ver a, .reading-links a { display:inline-flex; align-items:center; min-height:44px; }
+  .top .back, .top .lang { height:44px; }
+  .tour-btns button { min-height:44px; }
+}
