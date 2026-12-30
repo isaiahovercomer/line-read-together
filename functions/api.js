@@ -190,7 +190,8 @@ function buildSchedule(plan) {
   if (kind === 'custom') {
     var lines = (cfg.days || []).filter(function (x) { return String(x).trim(); });
     var dd = readingDates(plan.start, '', rest, lines.length);
-    return dd.map(function (date, i) { return { i: i, date: date, label: String(lines[i]).trim(), pass: 1, pass2: 1, n: 1, links: [] }; });
+    // 每天的內容裏寫了經文（例如「彼前1–3、彼後1」）：認出章節，當天就能直接連到那幾章
+    return dd.map(function (date, i) { var t = String(lines[i]).trim(); return { i: i, date: date, label: t, pass: 1, pass2: 1, n: 1, links: [], bc: textChapters(t) }; });
   }
   var base = unitList(plan), P = passesOf(plan), units = [];
   for (var p = 1; p <= P; p++) base.forEach(function (u) { var x = {}; for (var k in u) x[k] = u[k]; x.p = p; units.push(x); });
@@ -373,6 +374,15 @@ function bookIndexOfName(name) {
 }
 var RT_NUM = '(\\d+|[一二三四五六七八九十百兩〇零]+)';
 /** 找出文字裡的聖經範圍：全名任何地方都算；一個字的簡稱要接著數字才算（避免「書報」「可以」被當成書卷） */
+function textChapters(text) {
+  var out = [];
+  findBibleRanges(text).forEach(function (r) {
+    var a = r.from, b = r.to;
+    if (b[0] < a[0] || (b[0] === a[0] && b[1] < a[1])) { var x = a; a = b; b = x; }
+    for (var bk = a[0]; bk <= b[0] && out.length < 30; bk++) for (var c = bk === a[0] ? a[1] : 1; c <= (bk === b[0] ? b[1] : BOOKS[bk][2]) && out.length < 30; c++) out.push([bk, c]);
+  });
+  return out;
+}
 function findBibleRanges(text) {
   var t = String(text || '').replace(/[：:]\s*\d+/g, ''), out = [];
   var specials = [
@@ -466,11 +476,13 @@ var SOURCES = [
 ];
 var SOURCE_IDS = SOURCES.map(function (s) { return s.id; });
 /** 沒設定過的計畫（包括以前建立的）自動用這組 */
-function defaultSources(kind) { return kind === 'bible' ? ['twgbr', 'lifestudy', 'interlinear'] : []; }
+function defaultSources(kind) { return kind === 'bible' || kind === 'custom' ? ['twgbr', 'lifestudy', 'interlinear'] : []; }
+/** 自訂每天內容也能用聖經的連結（只有寫了經文的日子才會出現） */
+function sourceFits(x, kind) { return x.for === 'all' || x.for === kind || (kind === 'custom' && x.for === 'bible'); }
 function planSources(plan) {
   var s = plan && plan.cfg && plan.cfg.sources;
   var ids = Array.isArray(s) ? s : defaultSources(plan && plan.kind);
-  return SOURCES.filter(function (x) { return ids.indexOf(x.id) >= 0 && (x.for === 'all' || x.for === plan.kind); });
+  return SOURCES.filter(function (x) { return ids.indexOf(x.id) >= 0 && sourceFits(x, plan.kind); });
 }
 /** 一天的參考連結：[{ src, label, url }]，聖經按章、生命讀經按書卷、網站只放一次 */
 function dayLinks(plan, day) {

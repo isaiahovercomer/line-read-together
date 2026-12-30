@@ -5,6 +5,7 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
+  ['1.7.0', '2026/12/30', '「自訂每天內容」裏寫了經文的日子（例如「彼前1–3、彼後1」），打卡頁和群組卡片會自動附上當天經文的連結', 'Custom daily readings: days that name Bible chapters (e.g. “1 Pet. 1–3”) now get links to those chapters'],
   ['1.6.3', '2026/12/26', '加強安全標頭與快取更新，改善手機操作及文字對比。', 'Strengthened security headers and cache updates, and improved mobile controls and text contrast.'],
   ['1.6.2', '2026/12/24', '體檢修正：「讀完遍數」改成每一遍各自算；在群組裏太快按「我讀完了」也會自動發進度卡；名單上的名字不會被別人打字搶走；期間全是休息日、沒選結束日時會提醒；已經有人打卡後改日程會先確認；已刪除的計畫不會再從暫存顯示；推薦連結排版', 'Fixes: passes are counted one by one; the progress card is posted even when you check in right away; roster names cannot be taken by typing; clearer checks for rest-day-only periods, missing end dates and schedule changes after check-ins; deleted plans no longer show from cache'],
   ['1.6.1', '2026/12/20', '群組裏的進度卡、邀請卡、提醒卡改成較小的尺寸，不再佔滿整個畫面', 'Cards in LINE chats are now a smaller size instead of full width'],
@@ -665,7 +666,7 @@ function renderEdit(plan) {
     (f.kind !== 'custom' && c.pace !== 'perDay' ? '<div><label class="f" for="end">' + T('結束日') + '</label><input id="end" type="date" value="' + esc(f.end) + '"></div>' :
       f.kind !== 'custom' ? '<div><label class="f" for="perDay">' + T('每天{u}數', { u: unit }) + '</label><input id="perDay" type="number" inputmode="numeric" min="1" max="200" value="' + c.perDay + '"></div>' : '<div></div>') + '</div>';
   html += '<label class="f">' + T('休息日') + ' <span class="muted">' + T('這幾天不排進度') + '</span></label><div class="chips" id="rest">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<button type="button" data-w="' + i + '" class="' + (c.rest.indexOf(i) >= 0 ? 'on' : '') + '">' + (LANG === 'en' ? (i === 0 ? "Lord's Day" : RT_WD_EN[i]) : (i === 0 ? '主日' : '週' + RT_WD.charAt(i))) + '</button>'; }).join('') + '</div>';
-  var srcOpts = SOURCES.filter(function (x) { return x.for === 'all' || x.for === f.kind; }), srcSel = Array.isArray(c.sources) ? c.sources : defaultSources(f.kind);
+  var srcOpts = SOURCES.filter(function (x) { return sourceFits(x, f.kind); }), srcSel = Array.isArray(c.sources) ? c.sources : defaultSources(f.kind);
   if (srcOpts.length && f.kind !== 'custom') html += '<label class="f">' + T('📚 參考連結') + ' <span class="muted">' + T('勾選的連結會放在每天的打卡頁和群組卡片，自動指到當天的書卷章節') + '</span></label><div class="srcs" id="srcs">' +
     srcOpts.map(function (x) { return '<button type="button" data-src="' + x.id + '" class="' + (srcSel.indexOf(x.id) >= 0 ? 'on' : '') + '"><b>' + x.icon + ' ' + esc(LANG === 'en' ? x.en : x.zh) + '</b><small>' + esc(x.site) + ' · ' + (x.per === 'chapter' ? T('到當天的章') : x.per === 'book' ? T('到當天的書卷') : T('網站首頁')) + '</small></button>'; }).join('') + '</div>';
   html += '<div class="preview" id="preview" aria-live="polite"></div></div>';
